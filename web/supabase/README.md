@@ -38,9 +38,12 @@ Run these as **separate queries**, in order. Do not paste them into one editor.
     cap of 300 MB per shop.
 13. New query → paste `13-media-seals.sql` → **Run**. This adds sealed proof:
     a fingerprint and server time stamp for every photo, clip, and document.
-14. Refresh the web app.
+14. New query → paste `14-customer-chat.sql` → **Run**. This lets customers
+    message, call, and set meetings with shops, and saves call and clip
+    transcripts that Pooni can search.
+15. Refresh the web app.
 
-`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, `12-business-clips.sql`, and `13-media-seals.sql` are safe to run again. They skip what already exists.
+`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, `12-business-clips.sql`, `13-media-seals.sql`, and `14-customer-chat.sql` are safe to run again. They skip what already exists.
 
 `finish-seed.sql` and a single-file `bootstrap.sql` are leftovers. Use 1, 2, 3, then 4.
 
@@ -242,3 +245,32 @@ Postgres, as each test person. They skip until PGlite is installed:
   and it can't prove the browser itself wasn't changed. A phone check that the app
   wasn't tampered with (Play Integrity, App Attest) needs the mobile app.
 - **Cost.** Free. A seal is one small row, and the checks run in the browser.
+
+## Customers and shops (`14-customer-chat.sql`)
+
+- **Where customers start.** Each shop has a page at `/shop/<shop id>`, and Top
+  shops cards show Message, Call, and Set a meeting for shops on Kumpooni. The
+  first time, the customer agrees that the chat is saved in their repair history
+  (`chat_channels.customer_consent_at`).
+- **Who sees what.** A customer chat is a chat channel with `kind = 'customer'`.
+  The customer and the shop's members, admins, and owners can read it. Guests
+  can't. Photos, clips, calls, and seals work the same as in team chat, because
+  they all check `chat_can_read()`. Nobody can delete someone else's message in a
+  customer chat, not even a shop admin.
+- **Unverified shops.** `business_settings.customer_chat_unverified` is on so you
+  can test. **Turn it off before launch:**
+  `update public.business_settings set customer_chat_unverified = false;`
+  Then only verified shops get customer messages.
+- **Meetings** (`chat_meetings`): a call at a set time. Either side can set,
+  move, or cancel one. The Join button opens 10 minutes before.
+- **Transcripts** (`chat_transcripts`): each person turns on "Transcribe my
+  voice" for themselves, in a call or when recording a clip. Their own browser
+  turns speech into text (the Web Speech API: Google in Chrome and Edge, Apple in
+  Safari, not available in Firefox), and only the text is saved. Muting stops it.
+  Everyone in the call sees who turned it on.
+- **Pooni.** `conversation_record()` returns everything said in one chat as text.
+  `search_conversations()` searches the caller's customer chats with Postgres
+  full-text search, and Pooni quotes the best matches. Both are free.
+  An AI summary of a chat would use a paid model, so it's off until you approve a
+  cost estimate.
+- **Cost.** Free. Text rows are small, and the speech-to-text is the browser's.

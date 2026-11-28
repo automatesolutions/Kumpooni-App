@@ -26,6 +26,10 @@ export const privacyMarkdown = `
   - **Huddles:** Calls go straight between the people in them, so we never carry or record the sound or video. To connect, each browser shares its network address with the others in the call.
   - **Video clips:** Clips you record are saved only when you send them, and only people who can read the channel can watch them. Deleting the message deletes the clip.
   - **Sealed proof:** When you save a photo, clip, or document, we keep its fingerprint (a code made from the file) and the time we received it, so anyone you share it with can check it wasn't changed. For files you upload, we also keep what we found inside them: the camera model, the date the camera wrote, and any AI or editing app labels. If you turn on "Save where it was taken", we keep the location too, and only you can see it. Seals stay even if you delete the file, so a changed file can't reuse an old seal.
+  - **Chats with shops:** When you message a shop, the chat is saved in your repair history. You and the shop's team can read it, and the shop's guests can't. We keep when you agreed to this. Nobody at the shop can delete your messages.
+  - **Calls and meetings with shops:** Calls go straight between you and the shop, and we never record the sound or video. Meetings you set are saved in the chat.
+  - **Transcripts:** If you turn on "Transcribe my voice" in a call or a clip, your browser turns your speech into text and we save only the text, in that chat. Chrome and Edge use Google's speech service for this, and Safari uses Apple's. Only your own voice is transcribed, it stops when you mute, and everyone in the call sees that it's on.
+  - **Pooni and your chats:** Pooni searches your chats and transcripts with shops to answer your questions. The search runs in our database, and your chats aren't sent to an AI service.
   - **Proving your shop:** A DTI certificate you upload is private. Only your shop's owners and admins and our review team can open it.
   - **Google:** We keep only the Google place id of your shop, not Google's name, photos, ratings, or reviews.
 

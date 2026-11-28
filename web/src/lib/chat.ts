@@ -6,11 +6,12 @@ export const CHAT_BUCKET = 'shop-chat'
 
 /** How a channel shows in the list and the header. */
 export function channelLabel(
-  channel: Pick<MyChatChannel, 'kind' | 'name' | 'lead_title' | 'other_user_id'>,
+  channel: Pick<MyChatChannel, 'kind' | 'name' | 'lead_title' | 'other_user_id'> & {customer_id?: string | null},
   people: ChatPerson[],
 ) {
   if (channel.kind === 'channel') return `#${channel.name}`
   if (channel.kind === 'lead') return channel.lead_title ?? 'Lead'
+  if (channel.kind === 'customer') return people.find(p => p.user_id === channel.customer_id)?.name ?? 'Customer'
   return people.find(p => p.user_id === channel.other_user_id)?.name ?? 'Someone who left'
 }
 
@@ -73,7 +74,7 @@ export function upsertMessage(list: ChatMessageRow[], message: ChatMessageRow) {
 
 /** Channels, then direct messages, then lead chats, newest first. Archived channels go last. */
 export function sortChannels(list: MyChatChannel[]) {
-  const order = {channel: 0, dm: 1, lead: 2} as const
+  const order = {channel: 0, customer: 1, dm: 2, lead: 3} as const
   return [...list].sort(
     (a, b) =>
       Number(!!a.archived_at) - Number(!!b.archived_at) ||

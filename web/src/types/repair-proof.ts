@@ -8,6 +8,13 @@ import type {
   ChatPerson,
   ChatReadRow,
   ClipUsage,
+  ChatMeetingRow,
+  ChatTranscriptRow,
+  ConversationHit,
+  CustomerChat,
+  PublicShop,
+  RecordLine,
+  ShopOnKumpooni,
   CustomerRow,
   FileShareRow,
   FollowUpRow,
@@ -203,6 +210,8 @@ export type AppDatabase = {
       huddle_people: Table<HuddlePersonRow, 'huddle_id' | 'user_id'>
       huddle_signals: Table<HuddleSignalRow, 'huddle_id' | 'to_user' | 'kind' | 'payload'>
       chat_clips: Table<ChatClipRow, 'path'>
+      chat_meetings: Table<ChatMeetingRow, 'channel_id' | 'starts_at'>
+      chat_transcripts: Table<ChatTranscriptRow, 'channel_id' | 'source' | 'text'>
     }
     Functions: Base['Functions'] & {
       get_job_slip: {Args: {code: string}; Returns: Json}
@@ -260,6 +269,13 @@ export type AppDatabase = {
         }
         Returns: string
       }
+      public_shop: {Args: {p_org: string}; Returns: PublicShop[]}
+      shops_on_kumpooni: {Args: {p_place_ids: string[]}; Returns: ShopOnKumpooni[]}
+      start_customer_chat: {Args: {p_org: string; p_consent?: boolean}; Returns: string}
+      my_customer_chats: {Args: Record<string, never>; Returns: CustomerChat[]}
+      set_huddle_transcribing: {Args: {p_huddle: string; p_on: boolean}; Returns: undefined}
+      conversation_record: {Args: {p_channel: string}; Returns: RecordLine[]}
+      search_conversations: {Args: {p_query: string; p_limit?: number}; Returns: ConversationHit[]}
       media_seal: {
         Args: {p_bucket: string; p_path: string}
         Returns: {

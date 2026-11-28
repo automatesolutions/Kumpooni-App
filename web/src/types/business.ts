@@ -201,7 +201,7 @@ export type MyFileShare = {
 
 // ---------- Team chat (supabase/9-business-chat.sql) ----------
 
-export type ChatKind = 'channel' | 'dm' | 'lead'
+export type ChatKind = 'channel' | 'dm' | 'lead' | 'customer'
 
 export type ChatChannelRow = {
   id: string
@@ -255,10 +255,12 @@ export type MyChatChannel = {
   archived_at: string | null
   last_message_at: string | null
   unread: number
+  /** Set on customer chats (supabase/14-customer-chat.sql). */
+  customer_id: string | null
 }
 
-/** One row of chat_people(). */
-export type ChatPerson = {user_id: string; role: ShopRole; name: string; avatar_url: string | null}
+/** One row of chat_people(). Customers who wrote to the shop have the role 'customer'. */
+export type ChatPerson = {user_id: string; role: ShopRole | 'customer'; name: string; avatar_url: string | null}
 
 // ---------- Tasks (supabase/10-business-tasks.sql) ----------
 
@@ -298,6 +300,7 @@ export type HuddlePersonRow = {
   joined_at: string
   seen_at: string
   left_at: string | null
+  transcribing: boolean
 }
 
 export type HuddleSignalKind = 'offer' | 'answer' | 'ice' | 'state'
@@ -331,3 +334,91 @@ export type ChatClipRow = {
 
 /** One row of shop_clip_usage(). */
 export type ClipUsage = {used_bytes: number; cap_bytes: number; clips: number}
+
+// ---------- Customer chats (supabase/14-customer-chat.sql) ----------
+
+/** One row of public_shop(): what anyone can see about a shop on Kumpooni. */
+export type PublicShop = {
+  id: string
+  name: string
+  city: string | null
+  categories: string[]
+  verification_status: VerificationStatus
+  /** Customers can message this shop. */
+  messaging: boolean
+}
+
+/** One row of shops_on_kumpooni(). */
+export type ShopOnKumpooni = {
+  place_id: string
+  org_id: string
+  name: string
+  verification_status: VerificationStatus
+  messaging: boolean
+}
+
+/** One row of my_customer_chats(): a customer's chat with one shop. */
+export type CustomerChat = {
+  id: string
+  org_id: string
+  shop_name: string
+  city: string | null
+  verification_status: VerificationStatus
+  last_message_at: string | null
+  last_body: string | null
+  unread: number
+  next_meeting_at: string | null
+}
+
+export type ChatMeetingRow = {
+  id: string
+  created_at: string
+  channel_id: string
+  org_id: string
+  starts_at: string
+  minutes: number
+  title: string | null
+  note: string | null
+  created_by: string | null
+  canceled_at: string | null
+}
+
+export type TranscriptSource = 'call' | 'clip'
+
+export type ChatTranscriptRow = {
+  id: number
+  created_at: string
+  channel_id: string
+  org_id: string
+  source: TranscriptSource
+  huddle_id: string | null
+  message_id: string | null
+  speaker_id: string | null
+  text: string
+  lang: string | null
+  said_at: string
+}
+
+export type RecordKind = 'message' | 'photo' | 'clip' | 'clip_said' | 'call' | 'meeting'
+
+/** One row of conversation_record(): everything said in a chat, as text. */
+export type RecordLine = {
+  at: string
+  kind: RecordKind
+  speaker_id: string | null
+  speaker_name: string | null
+  text: string
+  ref: string | null
+}
+
+/** One row of search_conversations(). */
+export type ConversationHit = {
+  channel_id: string
+  org_id: string
+  shop_name: string
+  kind: 'message' | TranscriptSource
+  at: string
+  speaker_name: string | null
+  text: string
+  rank: number
+}

@@ -23,6 +23,12 @@ Status: Checkpoints 1 and 2 are built and live. Written 2026-11-26 from main at 
 > (`CameraCapture.tsx`) marks photos "Recorded in Kumpooni", and job slip before photos are camera only.
 > Uploads are checked for AI and editing labels, shown as hints. Badges (`SealBadge.tsx`) re-check the
 > fingerprint when the file opens.
+>
+> **Update 2026-11-28 (customers):** Customers talk to shops (`14-customer-chat.sql`, `src/routes/Messages.tsx`).
+> Shop pages at `/shop/:id`, Message, Call, and Set a meeting on Top shops cards, a customer inbox at `/messages`,
+> a Customers section in shop Chat, calls that ring on every page, meetings, call and clip transcripts with the
+> browser's speech-to-text, a conversation record per chat, and Pooni search over chats. AI summaries are not
+> connected yet (paid).
 
 Kumpooni today is a consumer repair-proof tool. This plan adds business accounts for repair shops and
 mechanics without weakening one rule: **a shop never sees a consumer's repair file unless that person

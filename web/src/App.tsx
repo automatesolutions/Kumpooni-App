@@ -12,6 +12,7 @@ import {AboutPage, NotFoundPage, PrivacyPage, TermsPage} from '@/routes/Info'
 import {FileFormPage, FilesPage, StartFilePage} from '@/routes/Files'
 import {FileDetailPage} from '@/routes/FileDetail'
 import {PublicSlipPage, SlipEditorPage} from '@/routes/Slip'
+import {MessagesPage, MessageThreadPage, ShopPage} from '@/routes/Messages'
 import {LetterPage} from '@/routes/Letter'
 import {PackPage} from '@/routes/Pack'
 import {OfficesPage} from '@/routes/Offices'
@@ -62,6 +63,7 @@ const router = createBrowserRouter([
       // Top shops nearby. Public: looking needs no account. Starting a file from it does.
       {path: '/nearby', element: <NearbyPage />},
       {path: '/s/:code', element: <PublicSlipPage />},
+      {path: '/shop/:id', element: <ShopPage />},
       {path: '/login', element: <LoginPage />},
       {path: '/login/verify', element: <VerifyPage />},
       {path: '/auth/callback', element: <AuthCallbackPage />},
@@ -85,6 +87,8 @@ const router = createBrowserRouter([
           {path: '/files/:id/pack', element: <PackPage />},
           {path: '/ask', element: <AskPage />},
           {path: '/account', element: <AccountPage />},
+          {path: '/messages', element: <MessagesPage />},
+          {path: '/messages/:id', element: <MessageThreadPage />},
           {path: '/account/vehicles', element: <VehiclesPage />},
           {path: '/account/vehicles/new', element: <VehicleFormPage />},
           {path: '/account/vehicles/:vehicleId', element: <VehicleFormPage />},

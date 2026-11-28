@@ -59,10 +59,6 @@
 .chat-page__nav .biz-nav {
   margin-bottom: 0;
 }
-.biz-callout--quiet {
-  background: var(--surface);
-  border-color: var(--line);
-}
 
 /* ---------- Shop home ---------- */
 
@@ -99,6 +95,11 @@
 }
 .biz-callout:hover {
   border-color: var(--brand);
+}
+/* After .biz-callout, so it wins. */
+.biz-callout--quiet {
+  background: var(--surface);
+  border-color: var(--line);
 }
 .biz-callout--live > svg:first-child {
   animation: huddle-pulse 1.6s var(--ease) infinite;

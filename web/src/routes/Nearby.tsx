@@ -30,6 +30,9 @@ import {
   withinRadius,
 } from '@/lib/nearby'
 import {useNearbyShopsQuery} from '@/state/queries/nearby'
+import {useShopsOnKumpooniQuery} from '@/state/queries/customerChat'
+import {ContactShop} from '@/components/ContactShop'
+import type {ShopOnKumpooni} from '@/types/business'
 import {loadLastLocation, saveLastLocation} from '@/state/queries/repair'
 import {useUserId} from '@/state/session'
 import {useLocationStore} from '@/stores/location'
@@ -111,6 +114,7 @@ export function NearbyPage() {
     [query.data, location, km],
   )
   const standouts = React.useMemo(() => standoutLines(ranked), [ranked])
+  const {data: onKumpooni = {}} = useShopsOnKumpooniQuery(ranked.filter(s => !isSampleShop(s)).map(s => s.id))
 
   // Selection is shared by the cards and the pins.
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
@@ -179,6 +183,7 @@ export function NearbyPage() {
   const attributions = query.data?.attributions ?? []
 
   return (
+    <OnKumpooni.Provider value={onKumpooni}>
     <div className="container page nearby">
       <PageHead
         title="Top shops nearby"
@@ -408,8 +413,12 @@ export function NearbyPage() {
         <p>No shop can pay for a higher rank.</p>
       </footer>
     </div>
+    </OnKumpooni.Provider>
   )
 }
+
+/** Shops on Kumpooni, by Google place id, so their cards show Message, Call, and Set a meeting. */
+const OnKumpooni = React.createContext<Record<string, ShopOnKumpooni>>({})
 
 function TownSearch({onFound}: {onFound: (hit: {coords: Coords; label: string}) => void}) {
   const [text, setText] = React.useState('')
@@ -545,8 +554,15 @@ function ShopActions({
   compact?: boolean
 }) {
   const tel = telUrl(shop.phone)
+  const member = React.useContext(OnKumpooni)[shop.id]
   return (
     <div className="shop-actions">
+      {member && (
+        <div className="shop-actions__kumpooni">
+          <p className="xsmall strong">On Kumpooni: message, call, or meet this shop here</p>
+          <ContactShop orgId={member.org_id} shopName={member.name} messaging={member.messaging} size="sm" />
+        </div>
+      )}
       <Link to={startFileUrl(shop, kind)} className="btn btn--primary btn--sm shop-actions__main">
         {compact ? 'Start a repair file' : 'Start a repair file with this shop'}
         {compact && <span className="visually-hidden"> with {shop.name}</span>}
@@ -554,14 +570,14 @@ function ShopActions({
       <div className="shop-actions__more">
         {tel && (
           <a className="btn btn--secondary btn--sm" href={tel}>
-            <Phone size={16} aria-hidden /> Call<span className="visually-hidden"> {shop.name}</span>
+            <Phone size={16} aria-hidden /> {member ? 'Phone' : 'Call'}<span className="visually-hidden"> {shop.name}</span>
           </a>
         )}
         <a className="btn btn--secondary btn--sm" href={shopDirectionsUrl(shop, you)} target="_blank" rel="noreferrer">
           <Route size={16} aria-hidden /> Directions<span className="visually-hidden"> to {shop.name}</span>
         </a>
       </div>
-      {!isSampleShop(shop) && (
+      {!isSampleShop(shop) && !member && (
         <Link
           to={`/business/claim?${new URLSearchParams({placeId: shop.id, kind})}`}
           className="link small"

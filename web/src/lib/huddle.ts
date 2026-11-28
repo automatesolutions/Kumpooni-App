@@ -11,6 +11,7 @@ import {create} from 'zustand'
 import type {RealtimeChannel} from '@supabase/supabase-js'
 import {supabase} from './supabase'
 import {SUPABASE_ANON_KEY, SUPABASE_URL} from './env'
+import {startTranscriber, transcribeLang, type Transcriber, type TranscribeLang} from './transcribe'
 import type {HuddlePersonRow, HuddleSignalRow} from '@/types/business'
 
 export const HUDDLE_MAX = 4
@@ -38,6 +39,14 @@ export type HuddleState = {
   media: MediaState
   peers: Record<string, Peer>
   error: string | null
+  /** You turned on "Transcribe my voice" (supabase/14-customer-chat.sql). */
+  transcribing: boolean
+  /** Others in the call whose voice is being transcribed. */
+  transcribers: string[]
+  /** Lines of text this call has saved from your voice. */
+  linesSaved: number
+  /** A call between a customer and a shop, not a team huddle. */
+  customer: boolean
 }
 
 const IDLE: HuddleState = {
@@ -51,6 +60,10 @@ const IDLE: HuddleState = {
   media: {mic: false, cam: false, screen: false},
   peers: {},
   error: null,
+  transcribing: false,
+  transcribers: [],
+  linesSaved: 0,
+  customer: false,
 }
 
 export const useHuddleStore = create<HuddleState>()(() => ({...IDLE}))
@@ -76,6 +89,8 @@ let ping: ReturnType<typeof setInterval> | null = null
 let mic: MediaStreamTrack | null = null
 let cam: MediaStreamTrack | null = null
 let screen: MediaStreamTrack | null = null
+let transcriber: Transcriber | null = null
+let transcribeLangNow: TranscribeLang = 'en-PH'
 /** Kept fresh while in a call, for leaveOnClose(). */
 let accessToken: string | null = null
 const refreshToken = async () => {
@@ -229,13 +244,54 @@ function subscribe(huddleId: string): Promise<void> {
         p => {
           const row = p.new as HuddlePersonRow
           if (row.left_at && row.user_id !== me) dropPeer(row.user_id)
+          if (row.user_id !== me) markTranscriber(row.user_id, !!row.transcribing && !row.left_at)
         },
       )
       .subscribe()
   })
 }
 
+function markTranscriber(userId: string, on: boolean) {
+  set(s => ({
+    transcribers: on
+      ? [...new Set([...s.transcribers, userId])]
+      : s.transcribers.filter(id => id !== userId),
+  }))
+}
+
+/** Listens only while transcribing is on and your microphone is on. Muting stops it. */
+function syncTranscriber() {
+  const {transcribing, huddleId, channelId} = get()
+  const listening = transcribing && !!mic && mic.enabled && !!huddleId && !!channelId
+  if (listening && !transcriber) {
+    transcriber = startTranscriber({
+      lang: transcribeLangNow,
+      onLine: async text => {
+        const {error} = await supabase.from('chat_transcripts').insert({
+          channel_id: channelId!,
+          source: 'call',
+          huddle_id: huddleId!,
+          text: text.slice(0, 4000),
+          lang: transcribeLangNow,
+        })
+        if (error) console.warn('[huddle] transcript line failed', error.message)
+        else set(s => ({linesSaved: s.linesSaved + 1}))
+      },
+      onBlocked: () => {
+        transcriber = null
+        set({transcribing: false, error: "Transcribing stopped. Your browser didn't allow speech to text."})
+        void supabase.rpc('set_huddle_transcribing', {p_huddle: huddleId!, p_on: false})
+      },
+    })
+  } else if (!listening && transcriber) {
+    transcriber.stop()
+    transcriber = null
+  }
+}
+
 function teardown() {
+  transcriber?.stop()
+  transcriber = null
   for (const userId of [...links.keys()]) dropPeer(userId)
   links = new Map()
   for (const t of [mic, cam, screen]) t?.stop()
@@ -263,13 +319,26 @@ function leaveOnClose() {
 
 // ---------- What the screens call ----------
 
-export async function joinHuddle(opts: {orgId: string; channelId: string; label: string; userId: string}) {
+export async function joinHuddle(opts: {
+  orgId: string
+  channelId: string
+  label: string
+  userId: string
+  customer?: boolean
+}) {
   if (get().status !== 'idle') {
     if (get().channelId === opts.channelId) return
     await leaveHuddle()
   }
   me = opts.userId
-  set({...IDLE, status: 'joining', orgId: opts.orgId, channelId: opts.channelId, label: opts.label})
+  set({
+    ...IDLE,
+    status: 'joining',
+    orgId: opts.orgId,
+    channelId: opts.channelId,
+    label: opts.label,
+    customer: !!opts.customer,
+  })
   try {
     try {
       const media = await navigator.mediaDevices.getUserMedia({
@@ -285,6 +354,12 @@ export async function joinHuddle(opts: {orgId: string; channelId: string; label:
     set({huddleId, status: 'live', startedAt: Date.now(), media: {mic: !!mic, cam: false, screen: false}})
     refreshLocal()
     await subscribe(huddleId)
+    const {data: present} = await supabase
+      .from('huddle_people')
+      .select('user_id, transcribing')
+      .eq('huddle_id', huddleId)
+      .is('left_at', null)
+    set({transcribers: (present ?? []).filter(r => r.transcribing && r.user_id !== me).map(r => r.user_id)})
     await Promise.all(others.map(callPerson))
     await refreshToken()
     ping = setInterval(async () => {
@@ -315,6 +390,7 @@ export function toggleMic() {
   mic.enabled = !mic.enabled
   set(s => ({media: {...s.media, mic: mic!.enabled}}))
   broadcastMedia()
+  syncTranscriber()
   return true
 }
 
@@ -346,4 +422,29 @@ export async function toggleScreen() {
   set(s => ({media: {...s.media, screen: !!screen}}))
   await swapVideo()
   broadcastMedia()
+}
+
+/**
+ * Turns your own voice into text and saves each sentence in the chat, so Pooni can read it.
+ * Only your microphone, only while it's on. Everyone in the call sees that you turned it on.
+ */
+export async function startTranscribing(lang: TranscribeLang = transcribeLang()) {
+  const {huddleId} = get()
+  if (!huddleId) return
+  if (!mic) {
+    set({error: 'Turn on your microphone to transcribe your voice.'})
+    return
+  }
+  const {error} = await supabase.rpc('set_huddle_transcribing', {p_huddle: huddleId, p_on: true})
+  if (error) throw error
+  transcribeLangNow = lang
+  set({transcribing: true, error: null})
+  syncTranscriber()
+}
+
+export async function stopTranscribing() {
+  const {huddleId} = get()
+  set({transcribing: false})
+  syncTranscriber()
+  if (huddleId) await supabase.rpc('set_huddle_transcribing', {p_huddle: huddleId, p_on: false})
 }

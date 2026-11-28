@@ -217,7 +217,12 @@ export type PooniTurn = {role: 'user' | 'assistant'; text: string}
  * With data: the AI function answers when it is set up, otherwise the browser does.
  */
 export async function askPooni(question: string, files: RepairPack[], history: PooniTurn[], fileId: string | null): Promise<PooniReply> {
-  if (!files.length) return NO_DATA_REPLY
+  // Questions about chats, calls, and meetings with shops go to the conversation search first.
+  if (TALK.test(question) || !files.length) {
+    const talk = await answerFromConversations(question)
+    if (talk) return talk
+    if (!files.length) return NO_DATA_REPLY
+  }
   if (aiReady !== false) {
     try {
       const {data, error} = await supabase.functions.invoke('ask-pooni', {
@@ -238,5 +243,42 @@ export async function askPooni(question: string, files: RepairPack[], history: P
     }
     aiReady = false
   }
-  return answerLocally(question, files)
+  const local = answerLocally(question, files)
+  // Nothing in the repair files. Maybe it was said in a chat or a call.
+  if (!local.sources.length && !fileId) {
+    const talk = await answerFromConversations(question)
+    if (talk) return talk
+  }
+  return local
+}
+
+// ---------- Chats, calls, and meetings with shops (supabase/14-customer-chat.sql) ----------
+
+const TALK =
+  /(chats?|messages?|messaged|calls?|called|meetings?|meet|usap|usapan|napag.?usapan|pinag.?usapan|tawag|tumawag|agreed?|agreement|promised?|pangako|transcripts?|napagkasunduan|kasunduan)/i
+
+const SAID_HOW: Record<string, string> = {message: '', call: ' in a call', clip: ' in a clip'}
+
+/**
+ * Searches what was said in the person's chats with shops, including call and clip
+ * transcripts, and quotes the best matches with the shop and the date. Free: the search
+ * runs in the database, and nothing goes to an AI service.
+ */
+export async function answerFromConversations(question: string): Promise<PooniReply | null> {
+  try {
+    const {data, error} = await supabase.rpc('search_conversations', {p_query: question, p_limit: 6})
+    if (error || !data?.length) return null
+    const lines = data.map(
+      h =>
+        `• ${h.shop_name}, ${formatDate(h.at, 'D MMM YYYY')}: ${h.speaker_name ?? 'Someone'} said${SAID_HOW[h.kind] ?? ''}, “${h.text.trim()}”`,
+    )
+    const chats = [...new Map(data.map(h => [h.channel_id, h.shop_name])).entries()]
+    return {
+      text: ['Here is what I found in your chats with shops:', ...lines].join('\n'),
+      sources: chats.map(([id, shop]) => ({title: `Chat with ${shop}`, href: `/messages/${id}`})),
+      followUps: ['What did the shop say about the price?', 'What did we agree in the call?'],
+    }
+  } catch {
+    return null
+  }
 }

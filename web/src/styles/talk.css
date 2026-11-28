@@ -1,0 +1,297 @@
+/* Customers talk to shops (14-customer-chat.sql): header shortcuts, incoming calls,
+   meetings, the conversation record, transcripts, and the customer's inbox. */
+
+/* ---------- Header shortcuts ---------- */
+
+.header-shortcut {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.header-shortcut:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.header-shortcut.active {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.header-shortcut--shop {
+  border: 1px solid var(--line);
+}
+.header-shortcut__count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .header-shortcut {
+    padding: 0 var(--space-2);
+  }
+  .header-shortcut__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .header-shortcut__count {
+    position: absolute;
+    top: 4px;
+    right: 2px;
+  }
+}
+
+/* ---------- Incoming calls ---------- */
+
+.ring-stack {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--header-h) + env(safe-area-inset-top) + var(--space-2));
+  left: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .ring-stack {
+    left: auto;
+    width: 380px;
+  }
+}
+.ring {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--hero);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-lg);
+}
+.ring__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  animation: ring-pulse 1.4s var(--ease) infinite;
+}
+.ring__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.ring__text small {
+  color: var(--on-hero-muted);
+  font-size: var(--text-xs);
+}
+.ring .icon-btn {
+  color: var(--on-hero);
+}
+@keyframes ring-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 0%, transparent);
+  }
+}
+
+/* ---------- Transcribing in a call ---------- */
+
+.huddle__transcribing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--on-hero);
+}
+.huddle__offer {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--on-hero) 10%, transparent);
+}
+
+/* ---------- Clip transcripts ---------- */
+
+.clip-said {
+  margin-top: var(--space-1);
+  max-width: 480px;
+  font-size: var(--text-sm);
+}
+.clip-said summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.clip-said p {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+}
+
+/* ---------- Meetings ---------- */
+
+.meetings {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.meeting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+.meeting > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.meeting--now {
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
+  background: var(--ok-soft);
+}
+.meeting--now > svg {
+  color: var(--ok);
+}
+.meeting__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.meeting__text small {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Conversation record ---------- */
+
+.record {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.record__line {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.record__meta {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.record__line--call,
+.record__line--clip_said {
+  border-left: 3px solid var(--info);
+}
+.record__line--meeting {
+  border-left: 3px solid var(--ok);
+}
+
+/* ---------- Contacting a shop ---------- */
+
+.contact-shop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.shop-actions__kumpooni {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--brand-soft);
+}
+
+/* ---------- The customer's inbox and one chat ---------- */
+
+.inbox a {
+  gap: var(--space-3);
+}
+.inbox a > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.inbox small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg-page {
+  display: flex;
+  height: calc(100dvh - var(--header-h) - env(safe-area-inset-top) - var(--tabbar-h) - env(safe-area-inset-bottom) - var(--space-6));
+  min-height: 420px;
+  padding-bottom: var(--space-4);
+}
+.msg-page .chat-main {
+  display: flex;
+  flex: 1;
+}
+@media (min-width: 900px) {
+  .msg-page {
+    max-width: 880px;
+    height: calc(100dvh - var(--header-h) - var(--space-10) - var(--space-8));
+  }
+}
+.link-plain {
+  color: inherit;
+}
+
+/* Four numbers on the shop home: two by two on phones. */
+.biz-stats {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+@media (max-width: 479px) {
+  .biz-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring__icon {
+    animation: none;
+  }
+}

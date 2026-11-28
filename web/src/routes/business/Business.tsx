@@ -2,14 +2,13 @@ import {Link, useNavigate} from 'react-router-dom'
 import {
   CalendarDays,
   ChevronRight,
-  CircleUser,
   ClipboardList,
   Headphones,
   ListCheck,
+  MessageCircle,
   Messages,
   ShieldCheck,
   Store,
-  Users,
 } from '@/components/icons'
 import {canManageTeam, categoryLabel, ROLE_INFO} from '@/lib/business'
 import {channelLabel, totalUnread} from '@/lib/chat'
@@ -21,6 +20,8 @@ import {useChatChannelsQuery, useChatPeopleQuery} from '@/state/queries/chat'
 import {useDueFollowUpsQuery} from '@/state/queries/crm'
 import {useShopHuddlesQuery} from '@/state/queries/huddles'
 import {useTasksQuery} from '@/state/queries/tasks'
+import {useShopMeetingsQuery} from '@/state/queries/customerChat'
+import {CopyLink, shopPageUrl} from '@/routes/Messages'
 import {useUserId} from '@/state/session'
 import {CardSkeletons, EmptyState, ErrorState, PageHead} from '@/components/ui'
 import {BusinessNav} from './BusinessNav'
@@ -133,42 +134,25 @@ export function BusinessPage() {
 
           <Today shop={shop} />
 
-          <section aria-labelledby="tools-title" className="stack" style={{gap: 'var(--space-3)'}}>
-            <h2 id="tools-title" className="biz-section-title">
-              Your tools
+          <section aria-labelledby="customers-title" className="card card--pad stack" style={{gap: 'var(--space-3)'}}>
+            <h2 id="customers-title" style={{fontSize: 'var(--text-lg)'}} className="row">
+              <MessageCircle size={20} aria-hidden /> Customers can message and call you
             </h2>
-            <ul className="biz-tools">
-              <Tool
-                to={shopLink('/business/chat', shop.id)}
-                icon={<Messages size={22} />}
-                title="Chat"
-                sub="Channels, direct messages, huddles, and clips"
-              />
-              <Tool
-                to={shopLink('/business/tasks', shop.id)}
-                icon={<ListCheck size={22} />}
-                title="Tasks"
-                sub={shop.role === 'guest' ? 'The tasks given to you' : 'To do, Doing, and Done'}
-              />
-              <Tool
-                to={shopLink('/business/leads', shop.id)}
-                icon={<ClipboardList size={22} />}
-                title="Leads"
-                sub={shop.role === 'guest' ? 'The jobs given to you' : 'Your pipeline, from New to Done'}
-              />
-              <Tool
-                to={shopLink('/business/customers', shop.id)}
-                icon={<CircleUser size={22} />}
-                title="Customers"
-                sub="Everyone you have a lead for"
-              />
-              <Tool
-                to={shopLink('/business/team', shop.id)}
-                icon={<Users size={22} />}
-                title="Team"
-                sub={canManageTeam(shop.role) ? 'Invite people and set their roles' : 'Who works here'}
-              />
-            </ul>
+            <p className="small muted">
+              Share your shop page on Facebook or Messenger. Customers tap Message, Call, or Set a meeting, and it all
+              shows up in Chat under Customers.
+            </p>
+            <div className="row" style={{flexWrap: 'wrap'}}>
+              {shop.role !== 'guest' && (
+                <Link to={`${shopLink('/business/chat', shop.id)}&view=customers`} className="btn btn--primary btn--sm">
+                  <Messages size={16} aria-hidden /> Customer chats
+                </Link>
+              )}
+              <Link to={`/shop/${shop.id}`} className="btn btn--secondary btn--sm">
+                <Store size={16} aria-hidden /> See your shop page
+              </Link>
+              <CopyLink url={shopPageUrl(shop.id)} label="Copy your shop link" />
+            </div>
           </section>
 
           <DueFollowUps orgId={shop.id} />
@@ -229,7 +213,9 @@ function Today({shop}: {shop: MyShop}) {
   const {data: huddles} = useShopHuddlesQuery(shop.id)
   const {data: followUps} = useDueFollowUpsQuery(shop.id)
   const {data: people = []} = useChatPeopleQuery(shop.id)
-  const unread = totalUnread(channels)
+  const {data: meetings} = useShopMeetingsQuery(shop.id)
+  const customerUnread = totalUnread(channels?.filter(c => c.kind === 'customer'))
+  const teamUnread = totalUnread(channels?.filter(c => c.kind !== 'customer'))
   const mine = myTaskCounts(tasks, userId)
   const due = followUps?.length ?? 0
 
@@ -239,12 +225,21 @@ function Today({shop}: {shop: MyShop}) {
         Today
       </h2>
       <ul className="biz-stats">
+        {shop.role !== 'guest' && (
+          <Stat
+            to={`${shopLink('/business/chat', shop.id)}&view=customers`}
+            icon={<MessageCircle size={20} />}
+            value={customerUnread}
+            label={customerUnread === 1 ? 'customer message' : 'customer messages'}
+            hot={customerUnread > 0}
+          />
+        )}
         <Stat
           to={shopLink('/business/chat', shop.id)}
           icon={<Messages size={20} />}
-          value={unread}
-          label={unread === 1 ? 'unread message' : 'unread messages'}
-          hot={unread > 0}
+          value={teamUnread}
+          label={teamUnread === 1 ? 'team message' : 'team messages'}
+          hot={teamUnread > 0}
         />
         <Stat
           to={`${shopLink('/business/tasks', shop.id)}&show=mine`}
@@ -274,10 +269,35 @@ function Today({shop}: {shop: MyShop}) {
             className="biz-callout biz-callout--live">
             <Headphones size={22} aria-hidden />
             <span>
-              <span className="strong">Huddle in {channelLabel(channel, people)}</span>
+              <span className="strong">
+                {channel.kind === 'customer'
+                  ? `${channelLabel(channel, people)} is on a call with your shop`
+                  : `Huddle in ${channelLabel(channel, people)}`}
+              </span>
               <small>{names.join(', ')}</small>
             </span>
             <span className="btn btn--primary btn--sm">Join</span>
+          </Link>
+        )
+      })}
+      {(meetings ?? []).slice(0, 3).map(m => {
+        const channel = channels?.find(c => c.id === m.channel_id)
+        if (!channel) return null
+        return (
+          <Link
+            key={m.id}
+            to={`${shopLink('/business/chat', shop.id)}&c=${m.channel_id}`}
+            className="biz-callout biz-callout--quiet">
+            <CalendarDays size={22} aria-hidden />
+            <span>
+              <span className="strong">
+                Meeting with {channelLabel(channel, people)}, {formatDate(m.starts_at, 'ddd D MMM, h:mm A')}
+              </span>
+              <small>
+                {m.minutes} minutes{m.title ? ` · ${m.title}` : ''}
+              </small>
+            </span>
+            <ChevronRight size={18} aria-hidden />
           </Link>
         )
       })}
@@ -311,22 +331,6 @@ function Stat({
   )
 }
 
-function Tool({to, icon, title, sub}: {to: string; icon: React.ReactNode; title: string; sub: string}) {
-  return (
-    <li>
-      <Link to={to} className="biz-tool">
-        <span className="biz-tool__icon" aria-hidden>
-          {icon}
-        </span>
-        <span className="biz-tool__text">
-          <span className="strong">{title}</span>
-          <small>{sub}</small>
-        </span>
-        <ChevronRight size={18} className="chev" aria-hidden />
-      </Link>
-    </li>
-  )
-}
 
 function MenuLink({to, icon, title, sub}: {to: string; icon: React.ReactNode; title: string; sub?: string}) {
   return (

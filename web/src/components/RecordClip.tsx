@@ -14,13 +14,32 @@ import {
 } from '@/lib/recorder'
 import {toast} from '@/stores/ui'
 import {useClipUsageQuery, useSendClipMutation} from '@/state/queries/chat'
+import {saveClipTranscript} from '@/state/queries/customerChat'
+import {canTranscribe, startTranscriber, transcribeLang, type Transcriber, type TranscribeLang} from '@/lib/transcribe'
+import {TranscribeConsentDialog} from './Huddle'
 import {Alert, Button, Dialog} from './ui'
+
+const CLIP_TRANSCRIBE_KEY = 'kumpooni.clip.transcribe'
+const clipTranscribeOn = () => {
+  try {
+    return localStorage.getItem(CLIP_TRANSCRIBE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+const setClipTranscribe = (on: boolean) => {
+  try {
+    localStorage.setItem(CLIP_TRANSCRIBE_KEY, on ? 'on' : 'off')
+  } catch {
+    // Private mode.
+  }
+}
 
 type Stage =
   | {name: 'pick'}
   | {name: 'countdown'; n: number}
   | {name: 'recording'}
-  | {name: 'review'; blob: Blob; url: string; seconds: number}
+  | {name: 'review'; blob: Blob; url: string; seconds: number; said: string}
 
 /** Record a clip of up to 2 minutes and send it to the channel. */
 export function RecordClipDialog({
@@ -66,10 +85,17 @@ function Recorder({
   const recorder = React.useRef<MediaRecorder | null>(null)
   const startedAt = React.useRef(0)
   const live = React.useRef<HTMLVideoElement>(null)
+  const transcriber = React.useRef<Transcriber | null>(null)
+  const [transcribe, setTranscribe] = React.useState(() => canTranscribe() && clipTranscribeOn())
+  const [lang, setLang] = React.useState<TranscribeLang>(transcribeLang)
+  const [asking, setAsking] = React.useState(false)
+  const [said, setSaid] = React.useState('')
   const screenOk = canRecordScreen()
   const room = usage.data ? usage.data.cap_bytes - usage.data.used_bytes : null
 
   const release = React.useCallback(() => {
+    transcriber.current?.stop()
+    transcriber.current = null
     if (recorder.current?.state === 'recording') recorder.current.stop()
     capture.current?.stop()
     capture.current = null
@@ -121,12 +147,23 @@ function Recorder({
       const blob = new Blob(chunks, {type: type.base})
       capture.current?.stop()
       capture.current = null
-      setStage({name: 'review', blob, url: URL.createObjectURL(blob), seconds})
+      // The last sentence arrives a moment after the microphone stops.
+      const heard = transcriber.current
+      transcriber.current = null
+      heard?.stop()
+      setStage({name: 'review', blob, url: URL.createObjectURL(blob), seconds, said: ''})
+      window.setTimeout(() => {
+        const text = heard?.text() ?? ''
+        setSaid(text)
+        setStage(s => (s.name === 'review' ? {...s, said: text} : s))
+      }, heard ? 900 : 0)
     }
     recorder.current = rec
     startedAt.current = Date.now()
     setElapsed(0)
     rec.start(1000)
+    setSaid('')
+    if (transcribe) transcriber.current = startTranscriber({lang})
     setStage({name: 'recording'})
   }
 
@@ -161,7 +198,8 @@ function Recorder({
           send.mutate(
             {blob: stage.blob, seconds: stage.seconds, type, body},
             {
-              onSuccess: () => {
+              onSuccess: async message => {
+                if (transcribe && said.trim()) await saveClipTranscript(channelId, message.id, said, lang)
                 toast(`Clip sent to ${label}.`)
                 onClose()
               },
@@ -185,6 +223,22 @@ function Recorder({
             onChange={e => setBody(e.target.value)}
           />
         </div>
+        {transcribe && (
+          <div className="field">
+            <label className="label" htmlFor="clip-said">
+              What you said <span className="muted">(saved as text, fix any mistakes)</span>
+            </label>
+            <textarea
+              id="clip-said"
+              className="textarea"
+              rows={3}
+              maxLength={4000}
+              value={said}
+              placeholder={stage.said ? '' : "We didn't catch any words. Type what you said, or leave it empty."}
+              onChange={e => setSaid(e.target.value)}
+            />
+          </div>
+        )}
         {tooBig && <Alert>This clip is larger than 25 MB. Record a shorter one.</Alert>}
         {!tooBig && noRoom && <Alert>Your shop's clip storage is full. Delete old clips in chat to make room.</Alert>}
         {send.error && <Alert>{businessError(send.error, "We couldn't send the clip. Try again.")}</Alert>}
@@ -264,6 +318,37 @@ function Recorder({
           {!screenOk && <p className="help">Screen recording works on a computer.</p>}
         </fieldset>
       )}
+
+      {stage.name === 'pick' && canTranscribe() && (
+        <label className="cam__loc">
+          <input
+            type="checkbox"
+            checked={transcribe}
+            onChange={e => {
+              if (e.target.checked) setAsking(true)
+              else {
+                setTranscribe(false)
+                setClipTranscribe(false)
+              }
+            }}
+          />
+          <span>
+            Transcribe what I say
+            <small>Saves your words as text with the clip, so Pooni can find them later.</small>
+          </span>
+        </label>
+      )}
+      <TranscribeConsentDialog
+        open={asking}
+        what="clip"
+        onClose={() => setAsking(false)}
+        onAgree={l => {
+          setLang(l)
+          setTranscribe(true)
+          setClipTranscribe(true)
+          setAsking(false)
+        }}
+      />
 
       {problem && <Alert>{problem}</Alert>}
       {usage.data && (

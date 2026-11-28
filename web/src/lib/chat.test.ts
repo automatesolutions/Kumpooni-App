@@ -22,6 +22,7 @@ const channel = (extra: Partial<MyChatChannel>): MyChatChannel => ({
   name: 'general',
   topic: null,
   is_private: false,
+  customer_id: null,
   lead_id: null,
   lead_title: null,
   other_user_id: null,

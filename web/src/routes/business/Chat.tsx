@@ -1,8 +1,9 @@
 import React from 'react'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
-import {Archive, ClipboardList, ChevronLeft, Hash, Headphones, Lock, Messages, Plus, Users} from '@/components/icons'
+import {Archive, CircleUser, ClipboardList, ChevronLeft, Hash, Headphones, Lock, Messages, Plus, Users} from '@/components/icons'
 import {ChatThread} from '@/components/ChatThread'
 import {HuddleButton} from '@/components/Huddle'
+import {MeetingButton, MeetingsBar, RecordButton} from '@/components/ChatTools'
 import {businessError, canManageTeam} from '@/lib/business'
 import {channelLabel, slugChannelName, sortChannels} from '@/lib/chat'
 import {toast} from '@/stores/ui'
@@ -50,6 +51,7 @@ function Chat({shop}: {shop: MyShop}) {
   const {data: huddles} = useShopHuddlesQuery(shop.id)
   const liveIn = new Set(huddles?.map(h => h.channel_id))
   const {data: people = []} = useChatPeopleQuery(shop.id)
+  const teammates = people.filter(p => p.role !== 'customer')
   useChatRealtime(shop.id)
   const list = sortChannels(channels.data ?? [])
   const openId = params.get('c')
@@ -67,14 +69,17 @@ function Chat({shop}: {shop: MyShop}) {
   }
 
   // On a wide screen, open the first channel so the Huddle and Record buttons are in view.
-  const first = list[0]?.id
+  // "Customer chats" on the shop home opens the newest customer chat.
+  const wantCustomers = params.get('view') === 'customers'
+  const first = (wantCustomers ? list.find(c => c.kind === 'customer') : list[0])?.id
   React.useEffect(() => {
-    if (!openId && first && window.matchMedia('(min-width: 900px)').matches) {
+    if (!openId && first && (wantCustomers || window.matchMedia('(min-width: 900px)').matches)) {
       const next = new URLSearchParams(params)
       next.set('c', first)
+      next.delete('view')
       setParams(next, {replace: true})
     }
-  }, [openId, first, params, setParams])
+  }, [openId, first, wantCustomers, params, setParams])
 
   return (
     <div className={`container page chat-page${open ? ' chat-page--open' : ''}`}>
@@ -111,6 +116,17 @@ function Chat({shop}: {shop: MyShop}) {
               }
               empty={shop.role === 'guest' ? 'You’ll see channels here once someone adds you.' : undefined}
             />
+            {shop.role !== 'guest' && (
+              <ChannelGroup
+                title="Customers"
+                items={list.filter(c => c.kind === 'customer')}
+                people={people}
+                openId={openId}
+                onOpen={go}
+                liveIn={liveIn}
+                empty="Customers who message your shop show here. Share your shop page from Home."
+              />
+            )}
             <ChannelGroup
               title="Direct messages"
               items={list.filter(c => c.kind === 'dm')}
@@ -164,7 +180,12 @@ function Chat({shop}: {shop: MyShop}) {
                 channelId={open.id}
                 label={channelLabel(open, people)}
                 archived={!!open.archived_at}
+                customer={open.kind === 'customer'}
               />
+              {!open.archived_at && <MeetingButton channelId={open.id} label={channelLabel(open, people)} />}
+              {(open.kind === 'customer' || open.kind === 'lead') && (
+                <RecordButton channelId={open.id} label={channelLabel(open, people)} />
+              )}
               {open.kind === 'lead' && open.lead_id && (
                 <Link to={shopLink(`/business/leads/${open.lead_id}`, shop.id)} className="btn btn--ghost btn--sm">
                   Open lead
@@ -176,15 +197,18 @@ function Chat({shop}: {shop: MyShop}) {
                 </Button>
               )}
             </header>
+            <MeetingsBar channelId={open.id} />
             <ChatThread
               orgId={shop.id}
               channelId={open.id}
               people={people}
-              canModerate={admin}
+              canModerate={admin && open.kind !== 'customer'}
               archived={!!open.archived_at}
               placeholder={`Message ${channelLabel(open, people)}`}
               emptyText={
-                open.kind === 'dm'
+                open.kind === 'customer'
+                  ? 'No messages yet. Only this customer and your team (not guests) can see this chat.'
+                  : open.kind === 'dm'
                   ? 'No messages yet. Only the two of you can see this.'
                   : open.kind === 'lead'
                     ? 'No messages yet. Everyone who can see this lead can read them.'
@@ -206,7 +230,7 @@ function Chat({shop}: {shop: MyShop}) {
           open={newChannel}
           onClose={() => setNewChannel(false)}
           orgId={shop.id}
-          people={people}
+          people={teammates}
           onCreated={id => {
             setNewChannel(false)
             go(id)
@@ -217,14 +241,14 @@ function Chat({shop}: {shop: MyShop}) {
         open={newDm}
         onClose={() => setNewDm(false)}
         orgId={shop.id}
-        people={people}
+        people={teammates}
         onOpened={id => {
           setNewDm(false)
           go(id)
         }}
       />
       {open?.kind === 'channel' && admin && (
-        <ChannelInfoDialog open={info} onClose={() => setInfo(false)} orgId={shop.id} channel={open} people={people} />
+        <ChannelInfoDialog open={info} onClose={() => setInfo(false)} orgId={shop.id} channel={open} people={teammates} />
       )}
     </div>
   )
@@ -233,6 +257,7 @@ function Chat({shop}: {shop: MyShop}) {
 function ChannelIcon({channel}: {channel: MyChatChannel}) {
   if (channel.kind === 'lead') return <ClipboardList size={18} aria-hidden />
   if (channel.kind === 'dm') return <Users size={18} aria-hidden />
+  if (channel.kind === 'customer') return <CircleUser size={18} aria-hidden />
   if (channel.is_private) return <Lock size={18} aria-hidden />
   return <Hash size={18} aria-hidden />
 }

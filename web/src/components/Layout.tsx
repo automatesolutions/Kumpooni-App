@@ -1,7 +1,10 @@
 import {Link, NavLink, Outlet, ScrollRestoration} from 'react-router-dom'
 import {HuddleDock} from './Huddle'
-import {Building, CircleCheck, CircleUser, Folder, Home, Info, Store} from '@/components/icons'
-import {useSession} from '@/state/session'
+import {IncomingCalls} from './IncomingCalls'
+import {Briefcase, Building, CircleCheck, CircleUser, Folder, Home, Info, MessageCircle, Store} from '@/components/icons'
+import {useMyShopsQuery} from '@/state/queries/business'
+import {useMyCustomerChatsQuery} from '@/state/queries/customerChat'
+import {useSession, useUserId} from '@/state/session'
 import {useUiStore} from '@/stores/ui'
 
 /** Same five places on phone and desktop. History is inside Repairs, and Ask lives on a file. */
@@ -32,6 +35,7 @@ export function Layout() {
       </div>
       <TabBar />
       <HuddleDock />
+      <IncomingCalls />
       <Toasts />
       <ScrollRestoration />
     </div>
@@ -60,6 +64,7 @@ function Header() {
         </nav>
 
         <div className="header__actions">
+          {session && !isGuest && <Shortcuts />}
           {session && !isGuest ? (
             <Link to="/account" className="user-chip" aria-label={`Signed in as ${email}. Open your account.`}>
               {avatar ? (
@@ -79,6 +84,31 @@ function Header() {
         </div>
       </div>
     </header>
+  )
+}
+
+/** Messages with shops, and My shop for shop teams, one tap from any page. */
+function Shortcuts() {
+  const userId = useUserId()
+  const {data: shops} = useMyShopsQuery(userId)
+  const {data: chats} = useMyCustomerChatsQuery()
+  const unread = (chats ?? []).reduce((n, c) => n + c.unread, 0)
+  return (
+    <>
+      {!!chats?.length && (
+        <NavLink to="/messages" className="header-shortcut" aria-label={unread ? `Messages, ${unread} unread` : 'Messages'}>
+          <MessageCircle size={20} aria-hidden />
+          <span className="header-shortcut__text">Messages</span>
+          {unread > 0 && <span className="header-shortcut__count">{unread}</span>}
+        </NavLink>
+      )}
+      {!!shops?.length && (
+        <NavLink to="/business" className="header-shortcut header-shortcut--shop">
+          <Briefcase size={20} aria-hidden />
+          <span className="header-shortcut__text">My shop</span>
+        </NavLink>
+      )}
+    </>
   )
 }
 

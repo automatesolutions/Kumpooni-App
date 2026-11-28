@@ -3,6 +3,7 @@ import {Link, useNavigate} from 'react-router-dom'
 import {Bell, Briefcase, ChevronRight, FileText, Folder, Info, Lock, LogOut, Store, Trash2, Wrench} from '@/components/icons'
 import {useSession, useUserId} from '@/state/session'
 import {useMyShopsQuery} from '@/state/queries/business'
+import {MessagesLink} from '@/routes/Messages'
 import {deleteAccount} from '@/state/queries/profile'
 import {deleteAllProof} from '@/state/queries/repair'
 import {useMarkAsReadMutation, useNotificationsQuery} from '@/state/queries/notifications'
@@ -72,6 +73,10 @@ export function AccountPage() {
       </ul>
 
       <InstallAppButton variant="row" />
+
+      <div style={{marginTop: 'var(--space-4)'}}>
+        <MessagesLink />
+      </div>
 
       <ForShops />
 

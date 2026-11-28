@@ -16,6 +16,7 @@ import {
 } from '@/state/queries/chat'
 import type {ChatMessageRow, ChatPerson} from '@/types/business'
 import {ClipPlayer, RecordClipDialog} from './RecordClip'
+import {useClipTranscriptsQuery} from '@/state/queries/customerChat'
 import {CameraDialog, type Captured} from './CameraCapture'
 import {SealBadge} from './SealBadge'
 import type {Place} from '@/lib/seal'
@@ -56,6 +57,8 @@ export function ChatThread({orgId, channelId, people, canModerate, archived, emp
     CLIP_BUCKET,
   )
   const urls = React.useMemo(() => ({...photoUrls, ...clipUrls}), [photoUrls, clipUrls])
+  const hasClips = shown.some(m => m.attachment_kind === 'clip')
+  const {data: said} = useClipTranscriptsQuery(channelId, hasClips)
 
   // Read on open, and again when a new message comes in while you're looking.
   const {mutate: markReadNow} = markRead
@@ -113,6 +116,7 @@ export function ChatThread({orgId, channelId, people, canModerate, archived, emp
                       mine={message.author_id === userId}
                       canModerate={canModerate}
                       photoUrl={message.attachment_path ? urls?.[message.attachment_path] : undefined}
+                      said={said?.[message.id]?.text}
                     />
                   ))}
                 </ul>
@@ -153,6 +157,7 @@ function Message({
   mine,
   canModerate,
   photoUrl,
+  said,
 }: {
   message: ChatMessageRow
   author?: ChatPerson
@@ -160,6 +165,8 @@ function Message({
   mine: boolean
   canModerate: boolean
   photoUrl?: string
+  /** What was said in a clip, if it was transcribed. */
+  said?: string
 }) {
   const [menu, setMenu] = React.useState(false)
   const [editing, setEditing] = React.useState(false)
@@ -230,6 +237,12 @@ function Message({
                 <>
                   <ClipPlayer src={photoUrl} label={`Clip from ${name}`} />
                   <SealBadge bucket="shop-clips" path={message.attachment_path} url={photoUrl} auto={false} />
+                  {said && (
+                    <details className="clip-said">
+                      <summary>What was said</summary>
+                      <p>{said}</p>
+                    </details>
+                  )}
                 </>
               ) : (
                 <span className="chat__clip chat__photo--loading" aria-label="Loading clip" />

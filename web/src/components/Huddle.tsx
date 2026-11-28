@@ -2,7 +2,9 @@ import React from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import {
   ChevronLeft,
+  FileText,
   Headphones,
+  Phone,
   Microphone,
   MicrophoneOff,
   PhoneOff,
@@ -18,6 +20,8 @@ import {
   HUDDLE_MAX,
   joinHuddle,
   leaveHuddle,
+  startTranscribing,
+  stopTranscribing,
   toggleCamera,
   toggleMic,
   toggleScreen,
@@ -29,7 +33,8 @@ import {useUserId} from '@/state/session'
 import {useChatPeopleQuery} from '@/state/queries/chat'
 import {useShopHuddlesQuery} from '@/state/queries/huddles'
 import type {ChatPerson} from '@/types/business'
-import {Button} from './ui'
+import {canTranscribe, setTranscribeLang, transcribeLang, TRANSCRIBE_LANGS, type TranscribeLang} from '@/lib/transcribe'
+import {Button, Dialog} from './ui'
 
 /** "Start a huddle", or "Join" with who is in it. Goes in a chat channel's header. */
 export function HuddleButton({
@@ -37,11 +42,17 @@ export function HuddleButton({
   channelId,
   label,
   archived,
+  customer,
+  autoStart,
 }: {
   orgId: string
   channelId: string
   label: string
   archived?: boolean
+  /** A customer chat: the button says Call instead of Huddle. */
+  customer?: boolean
+  /** Start the call as soon as the button shows, once. For the Call button on a shop's page. */
+  autoStart?: boolean
 }) {
   const userId = useUserId()
   const qc = useQueryClient()
@@ -56,7 +67,7 @@ export function HuddleButton({
     if (!userId) return
     setBusy(true)
     try {
-      await joinHuddle({orgId, channelId, label, userId})
+      await joinHuddle({orgId, channelId, label, userId, customer})
       void qc.invalidateQueries({queryKey: ['huddles', orgId]})
     } catch (e) {
       toast(businessError(e, "We couldn't start the huddle. Try again."), 'error')
@@ -65,10 +76,11 @@ export function HuddleButton({
     }
   }
 
+  const word = customer ? 'call' : 'huddle'
   if (status !== 'idle') {
     return (
       <span className="huddle-pill huddle-pill--on" role="status">
-        <Headphones size={16} aria-hidden /> You're in the huddle
+        <Headphones size={16} aria-hidden /> You're in the {word}
       </span>
     )
   }
@@ -77,15 +89,35 @@ export function HuddleButton({
     return (
       <Button size="sm" onClick={join} loading={busy} disabled={full} className="huddle-join">
         <Faces ids={call.people} people={people} />
-        {full ? 'Huddle is full' : 'Join huddle'}
+        {full ? `The ${word} is full` : `Join ${word}`}
       </Button>
     )
   }
   return (
-    <Button size="sm" variant="ghost" onClick={join} loading={busy} aria-label={`Start a huddle in ${label}`}>
-      <Headphones size={18} aria-hidden /> <span className="huddle-start__text">Huddle</span>
-    </Button>
+    <>
+      {autoStart && <AutoStart run={join} />}
+      <Button
+        size="sm"
+        variant={customer ? 'primary' : 'ghost'}
+        onClick={join}
+        loading={busy}
+        aria-label={customer ? `Call ${label}` : `Start a huddle in ${label}`}>
+        {customer ? <Phone size={18} aria-hidden /> : <Headphones size={18} aria-hidden />}{' '}
+        <span className="huddle-start__text">{customer ? 'Call' : 'Huddle'}</span>
+      </Button>
+    </>
   )
+}
+
+/** Runs once, when it first shows. */
+function AutoStart({run}: {run: () => void}) {
+  const done = React.useRef(false)
+  React.useEffect(() => {
+    if (done.current) return
+    done.current = true
+    run()
+  }, [run])
+  return null
 }
 
 function Faces({ids, people}: {ids: string[]; people: ChatPerson[]}) {
@@ -109,10 +141,20 @@ export function HuddleDock() {
   const userId = useUserId()
   const {data: people = []} = useChatPeopleQuery(s.orgId ?? '')
   const [small, setSmall] = React.useState(false)
+  const [consent, setConsent] = React.useState(false)
+  const [dismissed, setDismissed] = React.useState<string | null>(null)
   const elapsed = useElapsed(s.startedAt)
   if (s.status === 'idle') return null
 
-  const name = (id: string | null) => people.find(p => p.user_id === id)?.name ?? 'Teammate'
+  const name = (id: string | null) => people.find(p => p.user_id === id)?.name ?? 'Someone'
+  const title = s.customer ? `Call with ${s.label}` : `Huddle in ${s.label}`
+  const transcribeNames = [...(s.transcribing ? ['You'] : []), ...s.transcribers.map(name)]
+  const offerTranscribe =
+    s.customer && s.status === 'live' && !s.transcribing && canTranscribe() && dismissed !== s.huddleId
+  const toggleTranscribe = () => {
+    if (s.transcribing) void stopTranscribing()
+    else setConsent(true)
+  }
   const peers = Object.values(s.peers)
   const count = peers.length + 1
 
@@ -129,11 +171,11 @@ export function HuddleDock() {
   }
 
   return (
-    <aside className={`huddle${small ? ' huddle--small' : ''}`} aria-label={`Huddle in ${s.label}`}>
+    <aside className={`huddle${small ? ' huddle--small' : ''}`} aria-label={title}>
       <header className="huddle__head">
         <span className="huddle__live" aria-hidden />
         <p className="huddle__title">
-          <span className="strong">Huddle in {s.label}</span>
+          <span className="strong">{title}</span>
           <span className="xsmall muted">
             {s.status === 'joining' ? 'Joining' : `${count} ${count === 1 ? 'person' : 'people'} · ${elapsed}`}
           </span>
@@ -166,8 +208,31 @@ export function HuddleDock() {
           {s.error && <p className="xsmall muted huddle__note">{s.error}</p>}
           {count === 1 && s.status === 'live' && (
             <p className="xsmall muted huddle__note">
-              You're the only one here. Teammates see a Join button in the channel.
+              {s.customer
+                ? "Waiting for the other side. They see a Join call button in your chat."
+                : "You're the only one here. Teammates see a Join button in the channel."}
             </p>
+          )}
+          {transcribeNames.length > 0 && (
+            <p className="xsmall huddle__note huddle__transcribing" role="status">
+              <FileText size={14} aria-hidden /> Transcribing: {transcribeNames.join(', ')}
+              {s.transcribing && s.linesSaved > 0 ? ` · ${s.linesSaved} lines saved` : ''}
+            </p>
+          )}
+          {offerTranscribe && (
+            <div className="huddle__offer">
+              <p className="xsmall">
+                Save what you say as text in this chat? It keeps a record of the repair for both of you and Pooni.
+              </p>
+              <div className="row" style={{gap: 'var(--space-2)'}}>
+                <Button size="sm" onClick={() => setConsent(true)}>
+                  Transcribe my voice
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setDismissed(s.huddleId)}>
+                  Not now
+                </Button>
+              </div>
+            </div>
           )}
         </>
       )}
@@ -205,11 +270,92 @@ export function HuddleDock() {
             )}
           </>
         )}
+        {!small && canTranscribe() && (
+          <button
+            type="button"
+            className={`huddle__ctl${s.transcribing ? ' huddle__ctl--on' : ''}`}
+            aria-pressed={s.transcribing}
+            aria-label={s.transcribing ? 'Stop transcribing my voice' : 'Transcribe my voice'}
+            title={s.transcribing ? 'Stop transcribing my voice' : 'Transcribe my voice'}
+            onClick={toggleTranscribe}>
+            <FileText size={20} />
+          </button>
+        )}
         <button type="button" className="huddle__ctl huddle__ctl--leave" onClick={() => void leaveHuddle()}>
           <PhoneOff size={20} aria-hidden /> <span>Leave</span>
         </button>
       </div>
+      <TranscribeConsentDialog
+        open={consent}
+        onClose={() => setConsent(false)}
+        onAgree={async lang => {
+          setConsent(false)
+          try {
+            await startTranscribing(lang)
+          } catch (e) {
+            toast(businessError(e, "We couldn't start transcribing. Try again."), 'error')
+          }
+        }}
+      />
     </aside>
+  )
+}
+
+/** What transcribing does, before anyone turns it on. Shown every time, so nobody is surprised. */
+export function TranscribeConsentDialog({
+  open,
+  onClose,
+  onAgree,
+  what = 'call',
+}: {
+  open: boolean
+  onClose: () => void
+  onAgree: (lang: TranscribeLang) => void
+  what?: 'call' | 'clip'
+}) {
+  const [lang, setLang] = React.useState<TranscribeLang>(transcribeLang)
+  const id = React.useId()
+  return (
+    <Dialog open={open} onClose={onClose} title="Transcribe your voice">
+      <div className="stack" style={{gap: 'var(--space-3)'}}>
+        <ul className="stack small" style={{gap: 'var(--space-2)', paddingLeft: 'var(--space-5)'}}>
+          <li>
+            What you say in this {what} is saved as text in this chat. Everyone in the chat can read it, and Pooni uses
+            it to answer questions about the repair.
+          </li>
+          <li>Only your own voice is transcribed. Others choose for themselves, and everyone sees who turned it on.</li>
+          <li>
+            Your browser turns speech into text with its own service (Google in Chrome and Edge, Apple in Safari). The
+            sound itself isn't saved.
+          </li>
+          <li>Muting stops it, and you can turn it off at any time.</li>
+        </ul>
+        <div className="field">
+          <label className="label" htmlFor={id}>
+            Language you speak
+          </label>
+          <select id={id} className="select" value={lang} onChange={e => setLang(e.target.value as TranscribeLang)}>
+            {TRANSCRIBE_LANGS.map(l => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="dlg__foot" style={{marginTop: 0}}>
+          <Button variant="ghost" onClick={onClose}>
+            Not now
+          </Button>
+          <Button
+            onClick={() => {
+              setTranscribeLang(lang)
+              onAgree(lang)
+            }}>
+            I agree, transcribe
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   )
 }
 
