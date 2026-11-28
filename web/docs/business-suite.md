@@ -17,6 +17,12 @@ Status: Checkpoints 1 and 2 are built and live. Written 2026-11-26 from main at 
 > huddles (`11-business-huddles.sql`, WebRTC mesh with STUN only, no TURN), and video clips
 > (`12-business-clips.sql`, 300 MB per shop). Every shop page now has one menu bar, and the shop home
 > shows unread messages, your tasks, follow-ups due, and live huddles.
+>
+> **Update 2026-11-28 (later):** Sealed proof (`13-media-seals.sql`, `src/lib/seal.ts`). Every photo, clip,
+> and document gets a SHA-256 fingerprint and a server time stamp. Kumpooni's camera screen
+> (`CameraCapture.tsx`) marks photos "Recorded in Kumpooni", and job slip before photos are camera only.
+> Uploads are checked for AI and editing labels, shown as hints. Badges (`SealBadge.tsx`) re-check the
+> fingerprint when the file opens.
 
 Kumpooni today is a consumer repair-proof tool. This plan adds business accounts for repair shops and
 mechanics without weakening one rule: **a shop never sees a consumer's repair file unless that person

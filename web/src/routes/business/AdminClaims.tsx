@@ -1,4 +1,6 @@
 import React from 'react'
+import {useQuery} from '@tanstack/react-query'
+import {SealBadge} from '@/components/SealBadge'
 import {ClipboardList, ExternalLink, Lock} from '@/components/icons'
 import {businessError, categoryLabel, CLAIM_METHODS} from '@/lib/business'
 import {formatDate} from '@/lib/format'
@@ -101,9 +103,12 @@ function ClaimCard({claim}: {claim: QueuedClaim}) {
         )}
       </dl>
       {claim.document_path && (
-        <Button variant="secondary" size="sm" onClick={openDoc}>
-          <ExternalLink size={16} aria-hidden /> Open the certificate
-        </Button>
+        <div className="row" style={{flexWrap: 'wrap'}}>
+          <Button variant="secondary" size="sm" onClick={openDoc}>
+            <ExternalLink size={16} aria-hidden /> Open the certificate
+          </Button>
+          <DocSeal path={claim.document_path} />
+        </div>
       )}
       {docError && <Alert>{docError}</Alert>}
       <div className="field">
@@ -131,4 +136,14 @@ function ClaimCard({claim}: {claim: QueuedClaim}) {
       </div>
     </li>
   )
+}
+
+/** The certificate's seal: whether it was taken with Kumpooni's camera, and what the checks found. */
+function DocSeal({path}: {path: string}) {
+  const {data: url} = useQuery({
+    queryKey: ['claim-doc-url', path],
+    queryFn: () => claimDocumentUrl(path),
+    staleTime: 4 * 60 * 1000,
+  })
+  return <SealBadge bucket="shop-claims" path={path} url={url} />
 }

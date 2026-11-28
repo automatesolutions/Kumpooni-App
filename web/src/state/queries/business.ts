@@ -1,5 +1,6 @@
 // Shops, teams, invites, and claims (supabase/7-business.sql).
 // Row level security decides what each person sees. These hooks never filter for safety.
+import {inspectFile, sealUpload, type Place, type SealSource} from '@/lib/seal'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {supabase} from '@/lib/supabase'
 import type {AssignableRole, ClaimMethod, ShopRole} from '@/lib/business'
@@ -236,12 +237,14 @@ export function useClaimsQuery(orgId: string, enabled = true) {
   })
 }
 
-/** Uploads a DTI certificate to <org id>/<random>.<ext> in the private bucket. */
-export async function uploadClaimDocument(orgId: string, file: File) {
+/** Uploads a DTI certificate to <org id>/<random>.<ext> in the private bucket, and seals it. */
+export async function uploadClaimDocument(orgId: string, file: File, source: SealSource = 'upload', place?: Place | null) {
   const ext = (file.name.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin'
   const path = `${orgId}/${crypto.randomUUID()}.${ext}`
+  const checks = source === 'upload' ? await inspectFile(file) : {}
   const {error} = await supabase.storage.from(CLAIM_BUCKET).upload(path, file, {contentType: file.type, upsert: false})
   if (error) throw error
+  await sealUpload({bucket: 'shop-claims', path, blob: file, source, context: 'claim', checks, place})
   return path
 }
 
@@ -254,8 +257,12 @@ export function useRequestClaimMutation(orgId: string, userId: string) {
       document?: File | null
       note?: string
       disputedPlaceId?: string | null
+      documentSource?: SealSource
+      place?: Place | null
     }): Promise<ClaimStart> => {
-      const documentPath = input.document ? await uploadClaimDocument(orgId, input.document) : null
+      const documentPath = input.document
+        ? await uploadClaimDocument(orgId, input.document, input.documentSource, input.place)
+        : null
       const {data, error} = await supabase.rpc('request_shop_claim', {
         org: orgId,
         p_method: input.method,

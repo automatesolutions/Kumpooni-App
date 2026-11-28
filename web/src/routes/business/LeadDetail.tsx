@@ -1,4 +1,5 @@
 import React from 'react'
+import {SealBadge} from '@/components/SealBadge'
 import {Link, useNavigate, useParams} from 'react-router-dom'
 import {CalendarDays, Check, CircleCheck, ListCheck, Lock, Photo, Plus, Trash2} from '@/components/icons'
 import {businessError, roleAtLeast} from '@/lib/business'
@@ -433,6 +434,7 @@ function SharedFileBody({file, urls}: {file: SharedFile; urls: Record<string, st
                   <Photo size={20} aria-hidden />
                 </span>
               )}
+              <SealBadge bucket="repair-proof" path={p.path} url={urls[p.path]} />
             </li>
           ))}
         </ul>

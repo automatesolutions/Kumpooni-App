@@ -244,6 +244,37 @@ export type AppDatabase = {
       shop_huddles: {Args: {org: string}; Returns: ShopHuddle[]}
       reserve_clip: {Args: {p_channel: string; p_bytes: number; p_seconds: number; p_ext: string}; Returns: string}
       shop_clip_usage: {Args: {org: string}; Returns: ClipUsage[]}
+      seal_media: {
+        Args: {
+          p_bucket: string
+          p_path: string
+          p_sha256: string
+          p_bytes: number
+          p_mime: string
+          p_source: string
+          p_context: string
+          p_lat?: number | null
+          p_lng?: number | null
+          p_accuracy?: number | null
+          p_checks?: Json
+        }
+        Returns: string
+      }
+      media_seal: {
+        Args: {p_bucket: string; p_path: string}
+        Returns: {
+          sha256: string
+          bytes: number
+          sealed_at: string
+          source: string
+          context: string
+          checks: Json
+          located: boolean
+          mine: boolean
+          lat: number | null
+          lng: number | null
+        }[]
+      }
     }
   }
 }

@@ -1,4 +1,7 @@
 import React from 'react'
+import {CameraDialog} from '@/components/CameraCapture'
+import {SealBadge} from '@/components/SealBadge'
+import type {FileChecks, Place} from '@/lib/seal'
 import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom'
 import {useForm} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
@@ -664,23 +667,27 @@ function Proof({file}: {file: RepairFileDetail}) {
   const [deleting, setDeleting] = React.useState<AttachmentRow | null>(null)
   const [viewing, setViewing] = React.useState<AttachmentRow | null>(null)
   const input = React.useRef<HTMLInputElement>(null)
+  const [camera, setCamera] = React.useState(false)
   const items = [...file.attachments].sort(
     (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.created_at.localeCompare(b.created_at),
   )
   const {data: urls} = useSignedUrls(items.map(a => a.storage_path))
 
-  const onFiles = (list: FileList | null) => {
-    const files = Array.from(list ?? [])
+  const save = (files: File[], extra: {source?: 'camera' | 'upload'; checks?: FileChecks[]; place?: Place | null} = {}) => {
     if (!files.length) return
     upload.mutate(
-      {userId, files, kind, caption: caption.trim() || null},
+      {userId, files, kind, caption: caption.trim() || null, ...extra},
       {
         onSuccess: () => {
           toast(files.length === 1 ? 'Saved to the file.' : `${files.length} files saved.`)
           setCaption('')
+          setCamera(false)
         },
       },
     )
+  }
+  const onFiles = (list: FileList | null) => {
+    save(Array.from(list ?? []))
     if (input.current) input.current.value = ''
   }
 
@@ -727,11 +734,29 @@ function Proof({file}: {file: RepairFileDetail}) {
           onChange={e => onFiles(e.target.files)}
         />
         <div className="row" style={{flexWrap: 'wrap'}}>
-          <Button variant="secondary" onClick={() => input.current?.click()} loading={upload.isPending}>
-            <Upload size={18} aria-hidden /> Add a photo or PDF
+          <Button onClick={() => setCamera(true)} disabled={upload.isPending}>
+            <Camera size={18} aria-hidden /> Take a photo
           </Button>
-          <span className="small muted">JPG, PNG, WebP, or PDF, up to 10 MB each.</span>
+          <Button variant="secondary" onClick={() => input.current?.click()} loading={upload.isPending}>
+            <Upload size={18} aria-hidden /> Upload a file
+          </Button>
         </div>
+        <p className="small muted">
+          Photos you take here are sealed as "Recorded in Kumpooni". Uploads (JPG, PNG, WebP, or PDF, up to 10 MB) are
+          marked "Uploaded" and checked for AI and editing labels.
+        </p>
+        <CameraDialog
+          open={camera}
+          onClose={() => setCamera(false)}
+          multiple
+          busy={upload.isPending}
+          onDone={(shots, place) =>
+            save(
+              shots.map(x => x.file),
+              {source: 'camera', checks: shots.map(x => x.checks), place},
+            )
+          }
+        />
         {upload.error && <Alert>{errorMessage(upload.error, "We couldn't save that file. Try again.")}</Alert>}
       </div>
 
@@ -763,6 +788,7 @@ function Proof({file}: {file: RepairFileDetail}) {
                   <span className="strong small">{ATTACHMENT_LABEL[a.kind]}</span>
                   {a.caption && <span className="xsmall muted">{a.caption}</span>}
                   <span className="xsmall muted">{formatDate(a.taken_at ?? a.created_at, 'D MMM YYYY')}</span>
+                  <SealBadge bucket="repair-proof" path={a.storage_path} url={url} auto={!isPdf} />
                 </div>
                 <button type="button" className="icon-btn proof__del" aria-label={`Delete ${ATTACHMENT_LABEL[a.kind]}`} onClick={() => setDeleting(a)}>
                   <Trash2 size={16} />

@@ -49,8 +49,19 @@
   line-height: 20px;
   text-align: center;
 }
-.chat-side .biz-nav {
+.chat-page {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.chat-page__nav {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.chat-page__nav .biz-nav {
   margin-bottom: 0;
+}
+.biz-callout--quiet {
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 /* ---------- Shop home ---------- */

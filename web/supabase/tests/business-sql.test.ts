@@ -10,7 +10,7 @@ const FILES = [
   '9-business-chat.sql',
   '10-business-tasks.sql',
   '11-business-huddles.sql',
-  '12-business-clips.sql',
+  '12-business-clips.sql', '13-media-seals.sql',
 ]
 const read = (name: string) => readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8')
 

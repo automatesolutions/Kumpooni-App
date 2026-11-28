@@ -1,9 +1,11 @@
 import React from 'react'
+import {CameraDialog} from '@/components/CameraCapture'
+import type {Place} from '@/lib/seal'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {useForm} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
 import {z} from 'zod'
-import {Lock, MapPin, ShieldCheck} from '@/components/icons'
+import {Camera, Lock, MapPin, ShieldCheck} from '@/components/icons'
 import {
   businessError,
   canManageTeam,
@@ -294,7 +296,13 @@ function StartClaim({
   )
   const [method, setMethod] = React.useState<ClaimMethod>(shop.place_id ? methods[0] : 'manual')
   const [bn, setBn] = React.useState('')
-  const [file, setFile] = React.useState<File | null>(null)
+  const [file, setFileRaw] = React.useState<File | null>(null)
+  const [taken, setTaken] = React.useState<{place: Place | null} | null>(null)
+  const [camera, setCamera] = React.useState(false)
+  const setFile = (f: File | null) => {
+    setFileRaw(f)
+    setTaken(null)
+  }
   const [note, setNote] = React.useState('')
   const [problem, setProblem] = React.useState('')
   const info = CLAIM_METHODS[method]
@@ -310,7 +318,15 @@ function StartClaim({
       return setProblem('Tell us how we can confirm the shop is yours.')
     if (file && file.size > 10 * 1024 * 1024) return setProblem('The file is over 10 MB. Try a smaller photo.')
     request.mutate(
-      {method, bn, document: method === 'dti_bn' ? file : null, note, disputedPlaceId},
+      {
+        method,
+        bn,
+        document: method === 'dti_bn' ? file : null,
+        documentSource: taken ? 'camera' : 'upload',
+        place: taken?.place,
+        note,
+        disputedPlaceId,
+      },
       {onSuccess: r => onSampleCode(r.sample_code)},
     )
   }
@@ -379,7 +395,28 @@ function StartClaim({
               accept="image/jpeg,image/png,image/webp,application/pdf"
               onChange={e => setFile(e.target.files?.[0] ?? null)}
             />
-            <p className="help">Only your shop's owners and admins, and our review team, can open it.</p>
+            <div className="row" style={{flexWrap: 'wrap', marginTop: 'var(--space-2)'}}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setCamera(true)}>
+                <Camera size={16} aria-hidden /> Take a photo of it
+              </Button>
+              {taken && file && <span className="small muted">Photo taken with Kumpooni's camera.</span>}
+            </div>
+            <CameraDialog
+              open={camera}
+              onClose={() => setCamera(false)}
+              title="Take a photo of the certificate"
+              onDone={([item], place) => {
+                if (item) {
+                  setFileRaw(item.file)
+                  setTaken({place})
+                }
+                setCamera(false)
+              }}
+            />
+            <p className="help">
+              Only your shop's owners and admins, and our review team, can open it. A photo taken here is sealed, so our
+              review team can see when it was taken.
+            </p>
           </div>
         </>
       )}

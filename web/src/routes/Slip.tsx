@@ -4,9 +4,11 @@ import {useForm} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
 import {z} from 'zod'
 import dayjs from 'dayjs'
-import {Camera, Check, Copy, ExternalLink, Lock, MessageCircle, Plus, Trash2, Upload, X} from '@/components/icons'
+import {Camera, Check, Copy, ExternalLink, Lock, MessageCircle, Plus, Trash2, X} from '@/components/icons'
 import {Alert, Button, EmptyState, ErrorState, PageHead, Spinner} from '@/components/ui'
 import {ShareWithShop} from '@/components/ShareWithShop'
+import {CameraDialog} from '@/components/CameraCapture'
+import {SealBadge} from '@/components/SealBadge'
 import {copyText, messengerText, slipLink} from '@/routes/FileDetail'
 import {itemTitle, ownerOf} from '@/lib/repair'
 import {errorMessage, formatDate, formatPrice} from '@/lib/format'
@@ -210,7 +212,7 @@ function BeforePhotos({file}: {file: RepairFileDetail}) {
   const userId = useUserId()
   const upload = useUploadAttachmentMutation(file.id)
   const del = useDeleteAttachmentMutation(file.id)
-  const input = React.useRef<HTMLInputElement>(null)
+  const [camera, setCamera] = React.useState(false)
   const photos = file.attachments.filter(a => a.kind === 'before_photo')
   const {data: urls} = useSignedUrls(photos.map(p => p.storage_path))
 
@@ -220,36 +222,42 @@ function BeforePhotos({file}: {file: RepairFileDetail}) {
         <Camera size={22} aria-hidden /> Before photos
       </h2>
       <p className="small" style={{color: 'var(--ink-2)'}}>
-        Take them at drop-off: the dashboard with the odometer, each side, and the problem area. They show on the slip.
+        Take them at drop-off: the dashboard with the odometer, each side, and the problem area. They show on the slip,
+        sealed with the time you took them, so the shop can't say the damage was already there.
       </p>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        capture="environment"
-        className="visually-hidden"
-        onChange={e => {
-          const files = Array.from(e.target.files ?? [])
-          if (files.length)
-            upload.mutate(
-              {userId, files, kind: 'before_photo', caption: null},
-              {onSuccess: () => toast(files.length === 1 ? 'Photo added.' : `${files.length} photos added.`)},
-            )
-          e.target.value = ''
-        }}
-      />
       <div>
-        <Button variant="secondary" onClick={() => input.current?.click()} loading={upload.isPending}>
-          <Upload size={18} aria-hidden /> Add before photos
+        <Button variant="secondary" onClick={() => setCamera(true)} loading={upload.isPending}>
+          <Camera size={18} aria-hidden /> Take before photos
         </Button>
       </div>
+      <CameraDialog
+        open={camera}
+        onClose={() => setCamera(false)}
+        title="Take before photos"
+        multiple
+        busy={upload.isPending}
+        onDone={(shots, place) => {
+          const files = shots.map(x => x.file)
+          upload.mutate(
+            {userId, files, kind: 'before_photo', caption: null, source: 'camera', place},
+            {
+              onSuccess: () => {
+                toast(files.length === 1 ? 'Photo added.' : `${files.length} photos added.`)
+                setCamera(false)
+              },
+            },
+          )
+        }}
+      />
       {upload.error && <Alert>{errorMessage(upload.error)}</Alert>}
       {photos.length > 0 && (
         <ul className="proof-grid proof-grid--sm">
           {photos.map(p => (
             <li key={p.id} className="proof">
               <div className="proof__thumb">{urls?.[p.storage_path] ? <img src={urls[p.storage_path]} alt="Before photo" /> : <span className="skel" style={{position: 'absolute', inset: 0}} aria-hidden />}</div>
+              <div className="proof__meta">
+                <SealBadge bucket="repair-proof" path={p.storage_path} url={urls?.[p.storage_path]} />
+              </div>
               <button
                 type="button"
                 className="icon-btn proof__del"
@@ -501,6 +509,9 @@ function PublicPhotos({photos}: {photos: {path: string; caption: string | null}[
             <a className="proof__thumb" href={urls[p.path]} target="_blank" rel="noreferrer" aria-label="Open before photo">
               {urls[p.path] ? <img src={urls[p.path]} alt={p.caption ?? 'Before photo'} /> : <span className="skel" style={{position: 'absolute', inset: 0}} aria-hidden />}
             </a>
+            <div className="proof__meta">
+              <SealBadge bucket="repair-proof" path={p.path} url={urls[p.path]} />
+            </div>
           </li>
         ))}
       </ul>

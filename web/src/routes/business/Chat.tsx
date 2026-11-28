@@ -66,11 +66,23 @@ function Chat({shop}: {shop: MyShop}) {
     setParams(next, {replace: !!openId === !!id})
   }
 
+  // On a wide screen, open the first channel so the Huddle and Record buttons are in view.
+  const first = list[0]?.id
+  React.useEffect(() => {
+    if (!openId && first && window.matchMedia('(min-width: 900px)').matches) {
+      const next = new URLSearchParams(params)
+      next.set('c', first)
+      setParams(next, {replace: true})
+    }
+  }, [openId, first, params, setParams])
+
   return (
     <div className={`container page chat-page${open ? ' chat-page--open' : ''}`}>
+      <div className="chat-page__nav">
+        <BusinessNav shop={shop} />
+      </div>
       <aside className="chat-side" aria-label="Channels">
         <div className="chat-side__head">
-          <BusinessNav shop={shop} />
           <h1 style={{fontSize: 'var(--text-xl)'}}>Chat</h1>
         </div>
         {channels.isLoading ? (
@@ -183,7 +195,7 @@ function Chat({shop}: {shop: MyShop}) {
         ) : (
           <div className="chat-main__none">
             <EmptyState icon={<Messages size={28} />} title="Pick a conversation">
-              Choose a channel, a teammate, or a lead on the left.
+              Choose a channel, a teammate, or a lead. Inside it, start a huddle at the top or record a clip next to the message box.
             </EmptyState>
           </div>
         )}

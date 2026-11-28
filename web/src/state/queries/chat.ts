@@ -3,6 +3,7 @@
 import React from 'react'
 import {useMutation, useQuery, useQueryClient, type QueryClient} from '@tanstack/react-query'
 import {supabase} from '@/lib/supabase'
+import {inspectFile, sealUpload, type FileChecks, type Place, type SealSource} from '@/lib/seal'
 import {CHAT_BUCKET, chatPhotoPath, upsertMessage} from '@/lib/chat'
 import {CLIP_BUCKET, CLIP_MAX_BYTES, type ClipType} from '@/lib/recorder'
 import type {ChatMemberRow, ChatMessageRow, ClipUsage, MyChatChannel} from '@/types/business'
@@ -120,15 +121,24 @@ export function useChatRealtime(orgId: string) {
   }, [orgId, qc])
 }
 
-type SendInput = {body: string; photo?: File | null}
+type SendInput = {
+  body: string
+  photo?: File | null
+  /** 'camera' when taken with Kumpooni's camera. */
+  source?: SealSource
+  checks?: FileChecks
+  place?: Place | null
+}
 
 export function useSendMessageMutation(orgId: string, channelId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({body, photo}: SendInput) => {
+    mutationFn: async ({body, photo, source = 'upload', checks, place}: SendInput) => {
       let attachment_path: string | null = null
       if (photo) {
         if (!/^image\/(jpeg|png|webp)$/.test(photo.type)) throw new Error('Use a JPG, PNG, or WebP photo.')
+        // Look inside before shrinking, because shrinking drops the labels.
+        const found = checks ?? (source === 'upload' ? await inspectFile(photo) : {})
         const blob = await shrinkImage(photo)
         attachment_path = chatPhotoPath(
           orgId,
@@ -145,6 +155,7 @@ export function useSendMessageMutation(orgId: string, channelId: string) {
             /exceeded|too large|size/i.test(up.error.message) ? 'That photo is larger than 10 MB.' : up.error.message,
           )
         }
+        await sealUpload({bucket: 'shop-chat', path: attachment_path, blob, source, context: 'chat', checks: found, place})
       }
       const {data, error} = await supabase
         .from('chat_messages')
@@ -369,6 +380,7 @@ export function useSendClipMutation(orgId: string, channelId: string) {
       const up = await supabase.storage.from(CLIP_BUCKET).upload(path, blob, {contentType: type.base, upsert: false})
       if (up.error)
         throw new Error(/exceeded|too large|size/i.test(up.error.message) ? 'clip_too_big' : up.error.message)
+      await sealUpload({bucket: 'shop-clips', path, blob, source: 'camera', context: 'chat'})
       const {data, error} = await supabase
         .from('chat_messages')
         .insert({channel_id: channelId, body: body.trim() || null, attachment_path: path, attachment_kind: 'clip'})

@@ -1,5 +1,6 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {supabase} from '@/lib/supabase'
+import {inspectFile, sealUpload, type FileChecks, type Place, type SealSource} from '@/lib/seal'
 import type {Coords} from '@/lib/geo'
 import type {
   AttachmentKind,
@@ -223,13 +224,28 @@ export async function shrinkImage(file: File): Promise<Blob> {
   }
 }
 
-type UploadInput = {userId: string; files: File[]; kind: AttachmentKind; caption: string | null}
+type UploadInput = {
+  userId: string
+  files: File[]
+  kind: AttachmentKind
+  caption: string | null
+  /** 'camera' when taken with Kumpooni's camera. Files from the phone are 'upload'. */
+  source?: SealSource
+  /** What inspectFile() found, in the same order as files. Uploads are inspected here if left out. */
+  checks?: FileChecks[]
+  place?: Place | null
+}
 
-async function uploadAttachments(fileId: string, {userId, files, kind, caption}: UploadInput) {
-  for (const file of files) {
+async function uploadAttachments(
+  fileId: string,
+  {userId, files, kind, caption, source = 'upload', checks, place}: UploadInput,
+) {
+  for (const [index, file] of files.entries()) {
     if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) {
       throw new Error(`${file.name} is not a photo or PDF. Use JPG, PNG, WebP, or PDF.`)
     }
+    // Look inside before shrinking, because shrinking drops the labels.
+    const found = checks?.[index] ?? (source === 'upload' ? await inspectFile(file) : {})
     const body = await shrinkImage(file)
     const type = body.type || file.type
     const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'
@@ -254,6 +270,7 @@ async function uploadAttachments(fileId: string, {userId, files, kind, caption}:
       await supabase.storage.from(BUCKET).remove([path])
       throw error
     }
+    await sealUpload({bucket: 'repair-proof', path, blob: body, source, context: kind === 'before_photo' ? 'slip' : 'repair', checks: found, place})
   }
 }
 

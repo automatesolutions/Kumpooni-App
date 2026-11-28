@@ -1,0 +1,228 @@
+/* Sealed proof: the camera screen (CameraCapture.tsx) and seal badges (SealBadge.tsx). */
+
+.cam {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+}
+.cam__view {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  grid-area: 1 / 1;
+}
+.cam__view[hidden] {
+  display: none;
+}
+.cam__note {
+  grid-area: 1 / 1;
+  max-width: 32ch;
+  padding: var(--space-4);
+  color: #fff;
+  text-align: center;
+  font-size: var(--text-sm);
+}
+.cam__flip {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.cam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.cam--flash::after {
+  opacity: 0.7;
+}
+.cam__shots {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+.cam__shots li {
+  position: relative;
+  flex: none;
+}
+.cam__shots img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+.cam__shots .icon-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 32px;
+  min-height: 32px;
+  width: 32px;
+  height: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.cam__loc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.cam__loc input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--brand);
+  flex: none;
+}
+.cam__loc span {
+  display: grid;
+  font-size: var(--text-sm);
+}
+.cam__loc small {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.cam__alt {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.cam__alt small {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Seal badge ---------- */
+
+.seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  max-width: 100%;
+  position: relative;
+}
+/* The badge is small to look at but still 44px to tap. */
+.seal::before {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+.seal span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seal--good {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.seal--warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.seal--bad {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.seal:hover {
+  border-color: var(--line-strong);
+}
+/* Under a photo or clip in a grid or a chat bubble. */
+.shared-photos li,
+.proof__meta {
+  min-width: 0;
+}
+.shared-photos .seal,
+.chat__photo + .seal,
+.chat__clip + .seal {
+  margin-top: var(--space-1);
+}
+.chat__photo + .seal,
+.chat__clip + .seal {
+  display: flex;
+  width: max-content;
+}
+
+.seal-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.seal-line svg {
+  flex: none;
+  margin-top: 2px;
+}
+.seal-line--good {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.seal-line--bad {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.seal-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+.seal-dl dt {
+  color: var(--ink-3);
+}
+.seal-dl dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seal-checks {
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.seal-checks__bad {
+  color: var(--brand-text);
+  font-weight: 600;
+}
+.seal-checks__warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam::after {
+    transition: none;
+  }
+}

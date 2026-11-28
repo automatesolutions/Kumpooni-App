@@ -36,9 +36,11 @@ Run these as **separate queries**, in order. Do not paste them into one editor.
 12. New query → paste `12-business-clips.sql` → **Run**. This adds video clips
     in chat, the private `shop-clips` bucket (25 MB per clip), and a storage
     cap of 300 MB per shop.
-13. Refresh the web app.
+13. New query → paste `13-media-seals.sql` → **Run**. This adds sealed proof:
+    a fingerprint and server time stamp for every photo, clip, and document.
+14. Refresh the web app.
 
-`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, and `12-business-clips.sql` are safe to run again. They skip what already exists.
+`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, `12-business-clips.sql`, and `13-media-seals.sql` are safe to run again. They skip what already exists.
 
 `finish-seed.sql` and a single-file `bootstrap.sql` are leftovers. Use 1, 2, 3, then 4.
 
@@ -219,3 +221,24 @@ Postgres, as each test person. They skip until PGlite is installed:
 - **Cost.** Clips count toward the Free plan's 1 GB of storage and 5 GB of
   monthly downloads. A 2-minute clip is about 15 MB, so 300 MB is about 20
   full-length clips per shop.
+
+## Sealed proof (`13-media-seals.sql`)
+
+- **Why.** Photos and videos are proof in a repair dispute, so Kumpooni has to show
+  they weren't faked or changed. Spotting AI or edits after the fact isn't reliable,
+  so Kumpooni seals files when they're saved instead.
+- **How it works.** The browser makes a SHA-256 fingerprint of the exact file it
+  uploads. `seal_media()` checks that the caller uploaded that file and that the size
+  matches, then saves the fingerprint with the server's time. Nobody can change or
+  delete a seal. Opening the file later makes the fingerprint again and compares.
+- **Camera or upload.** Photos taken with Kumpooni's camera screen show
+  "Recorded in Kumpooni". Job slip before photos can only be taken that way. Files
+  from the phone show "Uploaded", and the browser looks inside them first for AI
+  labels (IPTC `trainedAlgorithmicMedia`, Content Credentials, and the names of AI
+  tools) and editing apps (EXIF Software, XMP CreatorTool). Those are hints only.
+- **Location.** Off until the person turns on "Save where it was taken". Only the
+  person who took the photo can see it.
+- **Limits.** A website can't stop someone from filming a fake on another screen,
+  and it can't prove the browser itself wasn't changed. A phone check that the app
+  wasn't tampered with (Play Integrity, App Attest) needs the mobile app.
+- **Cost.** Free. A seal is one small row, and the checks run in the browser.

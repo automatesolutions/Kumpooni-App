@@ -7,6 +7,7 @@ import './styles/repair.css'
 import './styles/nearby.css'
 import './styles/business.css'
 import './styles/workspace.css'
+import './styles/seal.css'
 import {App} from './App'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

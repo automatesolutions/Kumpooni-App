@@ -115,16 +115,16 @@ export function BusinessPage() {
           </section>
 
           {shop.verification_status !== 'verified' && canManageTeam(shop.role) && (
-            <Link to={shopLink('/business/claim', shop.id)} className="biz-callout">
+            <Link to={shopLink('/business/claim', shop.id)} className="biz-callout biz-callout--quiet">
               <ShieldCheck size={22} aria-hidden />
               <span>
                 <span className="strong">
-                  {shop.verification_status === 'pending' ? 'Your claim is being checked' : "Prove it's your shop"}
+                  {shop.verification_status === 'pending' ? 'Your claim is being checked' : 'Get the verified badge (optional)'}
                 </span>
                 <small>
                   {shop.verification_status === 'pending'
                     ? 'See where it is, or add more proof.'
-                    : 'Get the verified badge so customers can send you their repairs.'}
+                    : 'Your team tools work now. Customers can send you repairs once your shop is verified.'}
                 </small>
               </span>
               <ChevronRight size={18} aria-hidden />

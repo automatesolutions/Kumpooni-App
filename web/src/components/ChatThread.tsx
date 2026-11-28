@@ -16,6 +16,9 @@ import {
 } from '@/state/queries/chat'
 import type {ChatMessageRow, ChatPerson} from '@/types/business'
 import {ClipPlayer, RecordClipDialog} from './RecordClip'
+import {CameraDialog, type Captured} from './CameraCapture'
+import {SealBadge} from './SealBadge'
+import type {Place} from '@/lib/seal'
 import {Alert, Button, CardSkeletons, ErrorState} from './ui'
 
 type Props = {
@@ -224,16 +227,22 @@ function Message({
             )}
             {message.attachment_path && message.attachment_kind === 'clip' ? (
               photoUrl ? (
-                <ClipPlayer src={photoUrl} label={`Clip from ${name}`} />
+                <>
+                  <ClipPlayer src={photoUrl} label={`Clip from ${name}`} />
+                  <SealBadge bucket="shop-clips" path={message.attachment_path} url={photoUrl} auto={false} />
+                </>
               ) : (
                 <span className="chat__clip chat__photo--loading" aria-label="Loading clip" />
               )
             ) : (
               message.attachment_path &&
               (photoUrl ? (
-                <a href={photoUrl} target="_blank" rel="noreferrer" className="chat__photo">
-                  <img src={photoUrl} alt={`Photo from ${name}`} loading="lazy" />
-                </a>
+                <>
+                  <a href={photoUrl} target="_blank" rel="noreferrer" className="chat__photo">
+                    <img src={photoUrl} alt={`Photo from ${name}`} loading="lazy" />
+                  </a>
+                  <SealBadge bucket="shop-chat" path={message.attachment_path} url={photoUrl} />
+                </>
               ) : (
                 <span className="chat__photo chat__photo--loading" aria-label="Loading photo" />
               ))
@@ -304,15 +313,16 @@ function Composer({
   const [recording, setRecording] = React.useState(false)
   const send = useSendMessageMutation(orgId, channelId)
   const [body, setBody] = React.useState('')
-  const [photo, setPhoto] = React.useState<File | null>(null)
+  const [shot, setShot] = React.useState<{item: Captured; place: Place | null} | null>(null)
+  const photo = shot?.item.file ?? null
+  const [camera, setCamera] = React.useState(false)
   const preview = React.useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo])
-  const fileInput = React.useRef<HTMLInputElement>(null)
   const id = React.useId()
   React.useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
   // A different channel starts with an empty box.
   React.useEffect(() => {
     setBody('')
-    setPhoto(null)
+    setShot(null)
   }, [channelId])
 
   const canSend = (!!body.trim() || !!photo) && !send.isPending
@@ -320,11 +330,11 @@ function Composer({
     if (!canSend) return
     onSent()
     send.mutate(
-      {body, photo},
+      {body, photo, source: shot?.item.source, checks: shot?.item.checks, place: shot?.place},
       {
         onSuccess: () => {
           setBody('')
-          setPhoto(null)
+          setShot(null)
         },
       },
     )
@@ -342,28 +352,13 @@ function Composer({
         {preview && (
           <div className="chat__preview">
             <img src={preview} alt="Photo to send" />
-            <button type="button" className="icon-btn" aria-label="Remove the photo" onClick={() => setPhoto(null)}>
+            <button type="button" className="icon-btn" aria-label="Remove the photo" onClick={() => setShot(null)}>
               <X size={18} />
             </button>
           </div>
         )}
         <div className="chat__box">
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="visually-hidden"
-            tabIndex={-1}
-            onChange={e => {
-              setPhoto(e.target.files?.[0] ?? null)
-              e.target.value = ''
-            }}
-          />
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Add a photo"
-            onClick={() => fileInput.current?.click()}>
+          <button type="button" className="icon-btn" aria-label="Add a photo" onClick={() => setCamera(true)}>
             <Photo size={20} />
           </button>
           {canRecord() && (
@@ -395,7 +390,16 @@ function Composer({
           </button>
         </div>
       </form>
-      {/* Outside the form, because the recorder has its own form. */}
+      {/* Outside the form, because these have their own buttons and forms. */}
+      <CameraDialog
+        open={camera}
+        onClose={() => setCamera(false)}
+        upload={{accept: 'image/jpeg,image/png,image/webp', label: 'Choose a photo instead'}}
+        onDone={([item], place) => {
+          if (item) setShot({item, place})
+          setCamera(false)
+        }}
+      />
       <RecordClipDialog
         open={recording}
         onClose={() => {
