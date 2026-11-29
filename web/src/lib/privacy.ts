@@ -29,7 +29,7 @@ export const privacyMarkdown = `
   - **Chats with shops:** When you message a shop, the chat is saved in your repair history. You and the shop's team can read it, and the shop's guests can't. We keep when you agreed to this. Nobody at the shop can delete your messages.
   - **Calls and meetings with shops:** Calls go straight between you and the shop, and we never record the sound or video. Meetings you set are saved in the chat.
   - **Transcripts:** If you turn on "Transcribe my voice" in a call or a clip, your browser turns your speech into text and we save only the text, in that chat. Chrome and Edge use Google's speech service for this, and Safari uses Apple's. Only your own voice is transcribed, it stops when you mute, and everyone in the call sees that it's on.
-  - **Pooni and your chats:** Pooni searches your chats and transcripts with shops to answer your questions. The search runs in our database, and your chats aren't sent to an AI service.
+  - **Pooni and your chats:** Pooni searches your chats and transcripts with shops to answer your questions. The search runs in our database. If you or the shop tap “Summarize this chat”, the text of that chat is sent to Anthropic's Claude AI to write the summary. The summary is saved in the chat, and both sides can see it.
   - **Proving your shop:** A DTI certificate you upload is private. Only your shop's owners and admins and our review team can open it.
   - **Google:** We keep only the Google place id of your shop, not Google's name, photos, ratings, or reviews.
 

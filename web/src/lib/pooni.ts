@@ -218,6 +218,10 @@ export type PooniTurn = {role: 'user' | 'assistant'; text: string}
  */
 export async function askPooni(question: string, files: RepairPack[], history: PooniTurn[], fileId: string | null): Promise<PooniReply> {
   // Questions about chats, calls, and meetings with shops go to the conversation search first.
+  if (SUMMARY.test(question)) {
+    const summed = await answerFromSummaries()
+    if (summed) return summed
+  }
   if (TALK.test(question) || !files.length) {
     const talk = await answerFromConversations(question)
     if (talk) return talk
@@ -276,6 +280,37 @@ export async function answerFromConversations(question: string): Promise<PooniRe
     return {
       text: ['Here is what I found in your chats with shops:', ...lines].join('\n'),
       sources: chats.map(([id, shop]) => ({title: `Chat with ${shop}`, href: `/messages/${id}`})),
+      followUps: ['What did the shop say about the price?', 'What did we agree in the call?'],
+    }
+  } catch {
+    return null
+  }
+}
+
+const SUMMARY = /(summar|recap|buod|ibuod|sum up)/i
+
+/**
+ * The saved Pooni summaries of the person's chats with shops, newest first. Free: it only
+ * reads summaries that were already made in a chat's Record.
+ */
+export async function answerFromSummaries(): Promise<PooniReply | null> {
+  try {
+    const {data, error} = await supabase
+      .from('chat_summaries')
+      .select('channel_id, created_at, summary, next_steps')
+      .order('created_at', {ascending: false})
+      .limit(20)
+    if (error || !data?.length) return null
+    const latest = [...new Map(data.map(r => [r.channel_id, r])).values()].slice(0, 3)
+    const {data: chats} = await supabase.rpc('my_customer_chats')
+    const name = (id: string) => chats?.find(c => c.id === id)?.shop_name ?? 'a shop'
+    const lines = latest.map(r => {
+      const next = r.next_steps.length ? ` Next: ${r.next_steps[0]}` : ''
+      return `• ${name(r.channel_id)}, ${formatDate(r.created_at, 'D MMM YYYY')}: ${r.summary}${next}`
+    })
+    return {
+      text: ['Here are the latest summaries of your chats with shops:', ...lines].join('\n'),
+      sources: latest.map(r => ({title: `Chat with ${name(r.channel_id)}`, href: `/messages/${r.channel_id}`})),
       followUps: ['What did the shop say about the price?', 'What did we agree in the call?'],
     }
   } catch {

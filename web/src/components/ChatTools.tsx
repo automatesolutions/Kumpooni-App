@@ -2,18 +2,21 @@
 // and read the conversation record, which is what Pooni reads (supabase/14-customer-chat.sql).
 import React from 'react'
 import dayjs from 'dayjs'
-import {CalendarDays, Copy, FileText, Headphones, X} from '@/components/icons'
+import {CalendarDays, Copy, FileText, Headphones, Sparkles, X} from '@/components/icons'
 import {businessError} from '@/lib/business'
 import {formatDate} from '@/lib/format'
 import {toast} from '@/stores/ui'
 import {
   meetingOpen,
+  SummaryError,
   useCancelMeetingMutation,
+  useChatSummaryQuery,
   useConversationRecordQuery,
   useMeetingsQuery,
   useSetMeetingMutation,
+  useSummarizeChatMutation,
 } from '@/state/queries/customerChat'
-import type {ChatMeetingRow, RecordKind} from '@/types/business'
+import type {ChatMeetingRow, ChatSummaryRow, RecordKind, RecordLine} from '@/types/business'
 import {Alert, Button, CardSkeletons, Dialog, ErrorState} from './ui'
 
 const when = (iso: string) => formatDate(iso, 'ddd, D MMM · h:mm A')
@@ -236,6 +239,7 @@ function RecordBody({channelId, label}: {channelId: string; label: string}) {
         <p>Nothing here yet. Send a message, or turn on Transcribe in a call.</p>
       ) : (
         <>
+          <PooniSummary channelId={channelId} lines={lines} />
           <ol className="record">
             {lines.map((l, i) => (
               <li key={`${l.ref}-${i}`} className={`record__line record__line--${l.kind}`}>
@@ -261,6 +265,86 @@ function RecordBody({channelId, label}: {channelId: string; label: string}) {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+const SUMMARY_PROBLEM: Record<SummaryError['problem'], string> = {
+  not_configured: "Pooni summaries aren't turned on yet. You can still read and copy the record below.",
+  person_limit: "You've made today's 10 summaries. Try again tomorrow.",
+  app_limit: 'Pooni has made all the summaries it can today. Try again tomorrow.',
+  invented_fact: "Pooni's summary had a price that isn't in the chat, so we didn't show it. Try again.",
+  empty: 'There is nothing to summarize yet.',
+  failed: "Pooni couldn't summarize this chat. Try again.",
+}
+
+/** Pooni's summary of the chat, by Claude Haiku 5.5. Saved, so it's made again only after new lines. */
+function PooniSummary({channelId, lines}: {channelId: string; lines: RecordLine[]}) {
+  const {data: saved, isLoading} = useChatSummaryQuery(channelId, true)
+  const summarize = useSummarizeChatMutation(channelId)
+  const problem = summarize.error instanceof SummaryError ? summarize.error.problem : summarize.error ? 'failed' : null
+  const lastAt = lines.length ? lines[lines.length - 1].at : null
+  const outdated = !!saved && !!lastAt && new Date(lastAt) > new Date(saved.up_to)
+
+  return (
+    <section className="pooni-summary" aria-label="Pooni's summary">
+      <div className="row row--between" style={{gap: 'var(--space-2)', flexWrap: 'wrap'}}>
+        <h3 className="row" style={{gap: 'var(--space-1)', fontSize: 'var(--text-md)'}}>
+          <Sparkles size={18} aria-hidden /> Pooni's summary
+        </h3>
+        {(!saved || outdated) && (
+          <Button size="sm" onClick={() => summarize.mutate()} loading={summarize.isPending} disabled={isLoading}>
+            {saved ? 'Update the summary' : 'Summarize this chat'}
+          </Button>
+        )}
+      </div>
+      {problem &&
+        (problem === 'not_configured' || problem === 'empty' ? (
+          <p className="small muted">{SUMMARY_PROBLEM[problem]}</p>
+        ) : (
+          <Alert>{SUMMARY_PROBLEM[problem]}</Alert>
+        ))}
+      {saved ? (
+        <SummaryBody row={saved} outdated={outdated} />
+      ) : (
+        !problem && (
+          <p className="small muted">
+            Pooni reads this record and writes what was agreed, the prices, and what happens next. Check it against the
+            record before you rely on it.
+          </p>
+        )
+      )}
+    </section>
+  )
+}
+
+function SummaryBody({row, outdated}: {row: ChatSummaryRow; outdated: boolean}) {
+  const parts: [string, string[]][] = [
+    ['Agreed', row.agreed],
+    ['Prices', row.prices],
+    ['Next steps', row.next_steps],
+    ['Not answered yet', row.open_questions],
+  ]
+  return (
+    <div className="stack" style={{gap: 'var(--space-2)'}}>
+      <p>{row.summary}</p>
+      {parts
+        .filter(([, items]) => items.length)
+        .map(([title, items]) => (
+          <div key={title}>
+            <p className="small strong">{title}</p>
+            <ul className="pooni-summary__list small">
+              {items.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      <p className="xsmall muted">
+        {outdated ? 'New messages since this summary. ' : ''}Written by Pooni with Claude AI on{' '}
+        {formatDate(row.created_at, 'D MMM YYYY, h:mm A')}, from {row.lines} {row.lines === 1 ? 'line' : 'lines'}. It
+        can make mistakes, so check the record.
+      </p>
     </div>
   )
 }

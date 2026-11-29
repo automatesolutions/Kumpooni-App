@@ -41,9 +41,11 @@ Run these as **separate queries**, in order. Do not paste them into one editor.
 14. New query → paste `14-customer-chat.sql` → **Run**. This lets customers
     message, call, and set meetings with shops, and saves call and clip
     transcripts that Pooni can search.
-15. Refresh the web app.
+15. New query → paste `15-chat-summaries.sql` → **Run**. This saves Pooni's
+    summaries of chats, with daily limits.
+16. Refresh the web app.
 
-`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, `12-business-clips.sql`, `13-media-seals.sql`, and `14-customer-chat.sql` are safe to run again. They skip what already exists.
+`3-repair-proof.sql`, `4-more-repairs.sql`, `6-top-shops.sql`, `7-business.sql`, `8-business-crm.sql`, `9-business-chat.sql`, `10-business-tasks.sql`, `11-business-huddles.sql`, `12-business-clips.sql`, `13-media-seals.sql`, `14-customer-chat.sql`, and `15-chat-summaries.sql` are safe to run again. They skip what already exists.
 
 `finish-seed.sql` and a single-file `bootstrap.sql` are leftovers. Use 1, 2, 3, then 4.
 
@@ -271,6 +273,38 @@ Postgres, as each test person. They skip until PGlite is installed:
 - **Pooni.** `conversation_record()` returns everything said in one chat as text.
   `search_conversations()` searches the caller's customer chats with Postgres
   full-text search, and Pooni quotes the best matches. Both are free.
-  An AI summary of a chat would use a paid model, so it's off until you approve a
-  cost estimate.
+  AI summaries are in the next section.
 - **Cost.** Free. Text rows are small, and the speech-to-text is the browser's.
+
+## Pooni summaries (`15-chat-summaries.sql`, `functions/summarize-chat`)
+
+In a chat's **Record**, **Summarize this chat** asks Pooni for a summary: what
+was agreed, the prices, next steps, and questions not answered yet. Pooni reads
+only that chat's record (messages, call and clip transcripts, and meetings).
+
+- **Model:** Claude Haiku 5.5 (`claude-haiku-5-5`), effort low, with a JSON
+  schema so the answer always has the same parts.
+- **Saved:** each summary is a row in `chat_summaries`. The app shows the saved
+  one and offers **Update the summary** only after new lines, so the same chat
+  isn't paid for twice.
+- **Checked:** every peso amount in the summary must be a number said in the
+  chat. If the main summary has one that isn't, it's not shown.
+- **Who sees it:** the same people who can read the chat. Only the edge
+  function (service role) writes summaries.
+- **Limits:** 10 a day per person and 300 a day for the whole app. Change them with
+  `update public.business_settings set pooni_summaries_per_person = 10, pooni_summaries_per_day = 300;`
+- **Cost:** about $0.002 a summary for a long chat (up to about 15,000 tokens
+  in at $0.10 per million, and up to about 1,500 tokens out, thinking included,
+  at $0.50 per million). At the 300-a-day limit, at most about $0.60 a day, or
+  about $18 a month.
+- **Pooni chat:** asking Pooni to "summarize" shows the latest saved summaries.
+  That reads saved rows only and costs nothing.
+
+### Turn it on
+
+1. Run `15-chat-summaries.sql`.
+2. Get an API key at console.anthropic.com, and set a monthly spend limit there.
+3. Set the secret: `npx supabase secrets set ANTHROPIC_API_KEY=<your key> --project-ref <ref>`
+4. Deploy: `npx supabase functions deploy summarize-chat --project-ref <ref>`
+
+Until both are done, the app says summaries aren't turned on yet.

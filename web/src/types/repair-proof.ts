@@ -10,6 +10,7 @@ import type {
   ClipUsage,
   ChatMeetingRow,
   ChatTranscriptRow,
+  ChatSummaryRow,
   ConversationHit,
   CustomerChat,
   PublicShop,
@@ -212,6 +213,7 @@ export type AppDatabase = {
       chat_clips: Table<ChatClipRow, 'path'>
       chat_meetings: Table<ChatMeetingRow, 'channel_id' | 'starts_at'>
       chat_transcripts: Table<ChatTranscriptRow, 'channel_id' | 'source' | 'text'>
+      chat_summaries: Table<ChatSummaryRow, 'channel_id' | 'up_to' | 'lines' | 'model' | 'summary'>
     }
     Functions: Base['Functions'] & {
       get_job_slip: {Args: {code: string}; Returns: Json}

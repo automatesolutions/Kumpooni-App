@@ -399,6 +399,25 @@ export type ChatTranscriptRow = {
   said_at: string
 }
 
+/** A Pooni summary of one chat (supabase/15-chat-summaries.sql). */
+export type ChatSummaryRow = {
+  id: string
+  created_at: string
+  channel_id: string
+  org_id: string
+  created_by: string | null
+  up_to: string
+  lines: number
+  model: string
+  summary: string
+  agreed: string[]
+  prices: string[]
+  next_steps: string[]
+  open_questions: string[]
+  input_tokens: number | null
+  output_tokens: number | null
+}
+
 export type RecordKind = 'message' | 'photo' | 'clip' | 'clip_said' | 'call' | 'meeting'
 
 /** One row of conversation_record(): everything said in a chat, as text. */

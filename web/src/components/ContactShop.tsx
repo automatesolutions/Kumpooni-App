@@ -90,7 +90,10 @@ export function ContactShop({
               Calls aren't recorded. If you or the shop turn on Transcribe in a call, that person's words are saved as
               text.
             </li>
-            <li>Pooni, the Kumpooni assistant, can search this chat to answer your questions about the repair.</li>
+            <li>
+              Pooni, the Kumpooni assistant, can search this chat to answer your questions about the repair. If you or
+              the shop ask Pooni to summarize it, the chat's text goes to Claude AI by Anthropic to write the summary.
+            </li>
             <li>The shop sees your name. Share your number only if you want to.</li>
           </ul>
           <p className="small muted">

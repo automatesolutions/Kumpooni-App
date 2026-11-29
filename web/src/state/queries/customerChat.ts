@@ -3,7 +3,7 @@
 import React from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {supabase} from '@/lib/supabase'
-import type {ChatMeetingRow, ChatTranscriptRow, CustomerChat, RecordLine, ShopOnKumpooni} from '@/types/business'
+import type {ChatMeetingRow, ChatSummaryRow, ChatTranscriptRow, CustomerChat, RecordLine, ShopOnKumpooni} from '@/types/business'
 
 const keys = {
   shop: (orgId: string) => ['public-shop', orgId] as const,
@@ -13,6 +13,7 @@ const keys = {
   orgMeetings: (orgId: string) => ['chat', 'org-meetings', orgId] as const,
   transcripts: (channelId: string) => ['chat', 'transcripts', channelId] as const,
   record: (channelId: string) => ['chat', 'record', channelId] as const,
+  summary: (channelId: string) => ['chat', 'summary', channelId] as const,
 }
 
 /** A shop's public page. Anyone can see it, signed in or not. */
@@ -232,5 +233,60 @@ export function useConversationRecordQuery(channelId: string, enabled: boolean) 
       if (error) throw error
       return data ?? []
     },
+  })
+}
+
+// ---------- Pooni summaries (supabase/15-chat-summaries.sql, functions/summarize-chat) ----------
+
+/** The newest Pooni summary of a chat, or null. */
+export function useChatSummaryQuery(channelId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.summary(channelId),
+    enabled: !!channelId && enabled,
+    queryFn: async (): Promise<ChatSummaryRow | null> => {
+      const {data, error} = await supabase
+        .from('chat_summaries')
+        .select('*')
+        .eq('channel_id', channelId)
+        .order('created_at', {ascending: false})
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+/** Why a summary couldn't be made. */
+export type SummaryProblem = 'not_configured' | 'person_limit' | 'app_limit' | 'invented_fact' | 'empty' | 'failed'
+
+export class SummaryError extends Error {
+  constructor(public problem: SummaryProblem) {
+    super(problem)
+  }
+}
+
+/** Asks Pooni (Claude Haiku 5.5, in the summarize-chat edge function) to summarize a chat. */
+export function useSummarizeChatMutation(channelId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (): Promise<ChatSummaryRow> => {
+      const {data, error} = await supabase.functions.invoke('summarize-chat', {body: {channel_id: channelId}})
+      if (error) {
+        let problem: SummaryProblem = 'failed'
+        const res = (error as {context?: Response}).context
+        if (res && typeof res.json === 'function') {
+          if (res.status === 404 || res.status === 503) problem = 'not_configured'
+          const body = await res.json().catch(() => null)
+          if (body?.error && ['not_configured', 'person_limit', 'app_limit', 'invented_fact'].includes(body.error))
+            problem = body.error
+        }
+        throw new SummaryError(problem)
+      }
+      if (data?.empty) throw new SummaryError('empty')
+      if (!data?.summary) throw new SummaryError('failed')
+      return data.summary as ChatSummaryRow
+    },
+    onSuccess: row => qc.setQueryData(keys.summary(channelId), row),
   })
 }
