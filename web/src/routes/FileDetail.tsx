@@ -1,5 +1,5 @@
 import React from 'react'
-import {CameraDialog} from '@/components/CameraCapture'
+import {CameraDialog, type Captured} from '@/components/CameraCapture'
 import {SealBadge} from '@/components/SealBadge'
 import type {FileChecks, Place} from '@/lib/seal'
 import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom'
@@ -170,9 +170,9 @@ function FileView({file}: {file: RepairFileDetail}) {
     }
   }
 
-  const savePhoto = (photo: File) =>
+  const savePhoto = (shot: Captured, place: Place | null) =>
     upload.mutate(
-      {userId, files: [photo], kind: 'estimate', caption: null},
+      {userId, files: [shot.file], kind: 'estimate', caption: null, source: shot.source, checks: [shot.checks], place},
       {
         onSuccess: () => toast('Quote saved to the file.'),
         onError: e => toast(errorMessage(e, "We couldn't save the photo. Try again."), 'error'),

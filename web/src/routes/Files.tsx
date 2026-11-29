@@ -7,6 +7,8 @@ import dayjs from 'dayjs'
 import {FileText, Folder, Plus} from '@/components/icons'
 import {Pooni} from '@/components/Pooni'
 import {PhotoButton} from '@/components/NextStep'
+import type {Captured} from '@/components/CameraCapture'
+import type {Place} from '@/lib/seal'
 import {Alert, Button, CardSkeletons, EmptyState, ErrorState, PageHead, Spinner} from '@/components/ui'
 import {ItemFields, VehicleIcon, emptyItem} from '@/routes/Vehicles'
 import {RESULT_LABEL, days, fileClocks, itemTitle, stayWords, vehicleName} from '@/lib/repair'
@@ -161,7 +163,14 @@ export function StartFilePage() {
   const start = useStartFileMutation()
   const saveItem = useSaveVehicleMutation()
   const handed = (location.state as {photo?: File} | null)?.photo ?? null
-  const [photo, setPhoto] = React.useState<File | null>(handed)
+  // The quote photo, and how it was made: Kumpooni's camera seals it, a chosen file is "Uploaded".
+  const [shot, setShot] = React.useState<{item: Captured; place: Place | null} | null>(null)
+  const [handedPhoto, setHandedPhoto] = React.useState<File | null>(handed)
+  const photo = shot?.item.file ?? handedPhoto
+  const setPhoto = (next: null) => {
+    setShot(next)
+    setHandedPhoto(next)
+  }
   const [problem, setProblem] = React.useState('')
   // From /nearby: ?shop=&city=&placeId=&kind= fill the form in. Nothing is saved until submit.
   const [params] = useSearchParams()
@@ -230,6 +239,9 @@ export function StartFilePage() {
         {
           userId,
           photo,
+          source: shot?.item.source ?? 'upload',
+          checks: shot?.item.checks,
+          place: shot?.place ?? null,
           values: {
             vehicle_id: vehicleId,
             shop_name: shop.trim() || SHOP_LATER,
@@ -313,10 +325,10 @@ export function StartFilePage() {
             </div>
           ) : (
             <div className="row" style={{flexWrap: 'wrap'}}>
-              <PhotoButton onPick={setPhoto} variant="secondary" size="md">
+              <PhotoButton onPick={(item, place) => setShot({item, place})} variant="secondary" size="md">
                 Take a photo
               </PhotoButton>
-              <span className="small muted">Or a PDF, or the job order.</span>
+              <span className="small muted">Photos you take are sealed as proof. You can also choose a PDF or the job order.</span>
             </div>
           )}
         </div>

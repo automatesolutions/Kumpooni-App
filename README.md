@@ -36,25 +36,31 @@ Kumpooni keeps all of it in one place, with the dates.
 | DTI offices | Finds the nearest Department of Trade and Industry (DTI) office on a satellite map. DTI handles complaints about repair shops, service centers, and dealers, and filing is free. |
 | Complaint letter | Drafts a letter from your file only, addressed to the nearest DTI office or to the shop. You read it, fix what's wrong, and file it yourself. It's a draft, not legal advice. |
 | Timeline PDF | The whole file, in order, saved as a PDF. |
+| Message a shop | Message, call, or set a meeting with a shop on Kumpooni. Photos and clips are sealed, calls and clips can be turned into text, and Pooni can search and summarize the chat. |
+| For shops | A shop account with team chat, tasks, customer leads, and a Customers inbox. A shop proves who runs it before it's verified. |
 
 ### How top shops are ranked
 
-Shops are ranked by distance and proof, not paid placement. No shop can pay
-for a higher rank, and Kumpooni has no shop accounts or ads.
+Shops are ranked by distance, not paid placement. Shops can have a Kumpooni
+account to talk with customers, but no shop can pay for a higher rank, and
+Kumpooni has no ads.
 
-- **Distance:** closer shops score higher, out to the radius you set.
-- **Public ratings:** a 5.0 from 3 reviews doesn't beat a 4.6 from 400.
-- **Your own proof:** if you've saved repair files with a shop, the score also
-  counts whether they gave a written estimate and kept to your price limit.
-  Only you see this part. It comes from your files, not anyone else's.
+How the list is ordered today:
 
-A shop with no files from you is scored on public ratings and distance only,
-and the page says so. A rank isn't a certification. Kumpooni doesn't book the
-shop or take payments.
+1. **Distance:** the closest shop comes first, out to the radius you set.
+2. **Number of public reviews:** only when two shops are the same distance
+   away, the one with more reviews comes first.
 
-This is still being built. For now the page shows sample shops with made-up
-names, ranked by distance, and it says so on the page. The score and live shop
-data come next.
+Star ratings don't change the order yet. The list shows them, and labels such
+as "Closest to you" point out what stands out.
+
+Next is a score that also counts proof. If you've saved repair files with a
+shop, it will count whether they gave a written estimate and kept to your
+price limit. Only you will see that part, and it comes from your files only.
+
+A rank isn't a certification. Kumpooni doesn't book the shop or take payments.
+For now the page shows sample shops with made-up names, and it says so on the
+page. Live shop data comes next.
 
 ### How the DTI map picks an office
 
@@ -68,9 +74,12 @@ data come next.
   send them.
 - To look up shops, the app sends a rounded point about 2 km across, not your
   exact spot. Distances are worked out on your phone or computer.
-- Ask your files searches your saved files in your browser, and chats stay
-  there. If the optional AI is set up, your question and facts from your saved
-  files are sent to an AI model to word the answer.
+- Ask your files searches your saved files in your browser, and your chats
+  with Pooni stay there. If the optional AI is set up, your question and facts
+  from your saved files are sent to an AI model to word the answer.
+- Chats with a shop are saved in your account. Only you and the shop's team
+  can read them. If you or the shop ask Pooni to summarize a chat, its text is
+  sent to Claude AI by Anthropic to write the summary.
 
 The full policy is at [kumpooni.com/privacy](https://kumpooni.com/privacy).
 

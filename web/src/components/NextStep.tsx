@@ -2,6 +2,8 @@ import React from 'react'
 import {Link} from 'react-router-dom'
 import {Camera, Wrench} from '@/components/icons'
 import {Button} from '@/components/ui'
+import {CameraDialog, type Captured} from '@/components/CameraCapture'
+import type {Place} from '@/lib/seal'
 import type {NextStep} from '@/lib/next-step'
 
 /**
@@ -20,7 +22,7 @@ export function Coach({
   step: NextStep
   to?: string
   onAction?: () => void
-  onPhoto?: (file: File) => void
+  onPhoto?: (shot: Captured, place: Place | null) => void
   busy?: boolean
   tone?: 'card' | 'hero'
   title?: React.ReactNode
@@ -52,40 +54,42 @@ export function Coach({
   )
 }
 
-/** Opens the back camera on phones, and the file picker on computers. */
+/**
+ * Opens Kumpooni's camera, so the photo is sealed as "Recorded in Kumpooni".
+ * "Choose a file instead" picks a PDF or a photo from the phone, which is marked "Uploaded".
+ */
 export function PhotoButton({
   onPick,
   busy,
   children,
   variant = 'primary',
   size = 'lg',
+  title = 'Take a photo of the quote',
 }: {
-  onPick: (file: File) => void
+  onPick: (shot: Captured, place: Place | null) => void
   busy?: boolean
   children: React.ReactNode
   variant?: 'primary' | 'secondary'
   size?: 'md' | 'lg'
+  title?: string
 }) {
-  const input = React.useRef<HTMLInputElement>(null)
+  const [open, setOpen] = React.useState(false)
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*,application/pdf"
-        capture="environment"
-        className="visually-hidden"
-        tabIndex={-1}
-        aria-hidden
-        onChange={e => {
-          const file = e.target.files?.[0]
-          if (file) onPick(file)
-          e.target.value = ''
-        }}
-      />
-      <Button variant={variant} size={size} loading={busy} onClick={() => input.current?.click()}>
+      <Button variant={variant} size={size} loading={busy} onClick={() => setOpen(true)}>
         <Camera size={20} aria-hidden /> {children}
       </Button>
+      <CameraDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        busy={busy}
+        upload={{accept: 'image/jpeg,image/png,image/webp,application/pdf', label: 'Choose a file instead'}}
+        onDone={([shot], place) => {
+          setOpen(false)
+          if (shot) onPick(shot, place)
+        }}
+      />
     </>
   )
 }

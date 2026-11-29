@@ -171,7 +171,7 @@ function Chat({shop}: {shop: MyShop}) {
               </button>
               <div className="chat-main__title">
                 <h2>
-                  <ChannelIcon channel={open} /> {channelLabel(open, people)}
+                  <ChannelIcon channel={open} /> <span>{channelLabel(open, people)}</span>
                 </h2>
                 {open.topic && <p className="small muted">{open.topic}</p>}
               </div>

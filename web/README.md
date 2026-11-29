@@ -83,7 +83,8 @@ npm run typecheck
 | --- | --- | --- |
 | `/` | Home: what Kumpooni does, and your next step on your latest open file | No |
 | `/offices` | DTI offices: the nearest one on a satellite map | No |
-| `/nearby` | Top shops nearby for each category, ranked by distance and proof, not paid placement. It doesn't book the shop. | No |
+| `/nearby` | Top shops nearby for each category, closest first, not paid placement. It doesn't book the shop. | No |
+| `/shop/:id` | A shop's page on Kumpooni, with Message, Call, and Set a meeting | No |
 | `/s/:code` | The job slip the shop sees, read-only | No |
 | `/login`, `/auth/callback` | Sign in with Google, and where Google sends you back | No |
 | `/login/verify`, `/welcome` | Phone sign-in | No |
@@ -93,6 +94,8 @@ npm run typecheck
 | `/files/:id/slip` | Job slip editor, before photos, and answers to extra work | Yes |
 | `/files/:id/letter` | Complaint letter: options, office, AI or plain draft, edit, PDF | Yes |
 | `/files/:id/pack` | Timeline of the whole file, to save as PDF | Yes |
+| `/messages`, `/messages/:id` | Your chats with shops, and one chat with calls, meetings, and the record | Yes |
+| `/business/…` | For shops: home, chat, tasks, leads, and claiming a shop | Yes |
 | `/ask` | Ask your files. Add `?file=<id>` to ask about one file. | Yes |
 | `/account`, `/account/vehicles…` | Account, and what you repair (cars, homes, gadgets…) | Yes |
 | `/terms`, `/privacy`, `/about` | Terms, Privacy, About | No |

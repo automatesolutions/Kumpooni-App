@@ -289,14 +289,37 @@ export function useUploadAttachmentMutation(fileId: string) {
 export function useStartFileMutation() {
   const invalidate = useInvalidateFile()
   return useMutation({
-    mutationFn: async ({userId, values, photo}: {userId: string; values: FileInput; photo: File | null}) => {
+    mutationFn: async ({
+      userId,
+      values,
+      photo,
+      source,
+      checks,
+      place,
+    }: {
+      userId: string
+      values: FileInput
+      photo: File | null
+      /** How the quote photo was made, so it can be sealed. See uploadAttachments. */
+      source?: SealSource
+      checks?: FileChecks
+      place?: Place | null
+    }) => {
       const {data, error} = await supabase.from('repair_files').insert(values).select('*').single()
       if (error) throw error
       const row = data as RepairFileRow
       let photoError: string | null = null
       if (photo) {
         try {
-          await uploadAttachments(row.id, {userId, files: [photo], kind: 'estimate', caption: null})
+          await uploadAttachments(row.id, {
+            userId,
+            files: [photo],
+            kind: 'estimate',
+            caption: null,
+            source,
+            checks: checks ? [checks] : undefined,
+            place,
+          })
         } catch (e) {
           photoError = e instanceof Error ? e.message : 'The photo did not save.'
         }
